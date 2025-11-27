@@ -1,0 +1,56 @@
+# ------------------------------
+# Go build / cache
+# ------------------------------
+bin/
+*.exe
+*.test
+*.out
+*.prof
+
+# Build directories
+/build/
+dist/
+
+# ------------------------------
+# Go modules
+# ------------------------------
+/go.sum
+/go.mod
+
+# ------------------------------
+# IDE / Editor
+# ------------------------------
+.vscode/
+.idea/
+*.swp
+*.swo
+*.sublime-project
+*.sublime-workspace
+*.iml
+
+# ------------------------------
+# Logs
+# ------------------------------
+logs/
+*.log
+
+# ------------------------------
+# Env / Secrets
+# ------------------------------
+*.env
+secrets/
+services/*/config/.env
+*.local
+
+# ------------------------------
+# Docker / Compose
+# ------------------------------
+*.pid
+docker-compose.override.yml
+**/Dockerfile.dev
+
+# ------------------------------
+# OS Files
+# ------------------------------
+.DS_Store
+Thumbs.db

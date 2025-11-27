@@ -11,7 +11,70 @@
 Также есть возможность собирать поля битвы из любых существ, менять их характеристики и здоровье прямо на лету. 
 Можно создавать своих мобов, а ещё искать то, что выкладывают другие пользователи.
 
+## Установка и запуск
 
+1. Клонируйте репозиторий:
+
+```bash
+git clone https://gitlab.crja72.ru/team-31/dnd-battle-helper
+cd dnd-battle
+```
+
+2. Создайте .env файлы для каждого сервиса в services/<service>/config/
+Пример для api-gateway:
+
+.env
+```bash
+HTTP_PORT=8080
+```
+postgres.env
+```bash
+POSTGRES_USER=postgres
+POSTGRES_PASSWORD=secret
+POSTGRES_DB=gateway
+DATABASE_URL=postgres://postgres:secret@postgres-gateway:5432/gateway?sslmode=disable
+```
+3. Запустите все сервисы через Docker Compose:
+```bash
+docker compose up --build
+```
+
+4. Проверьте работу API через /health:
+```bash
+curl http://localhost:8080/health
+
+```
+
+## Тестирование
+
+todo
+
+# Микросервисы
+### API Gateway
+Основная задача: маршрутизация запросов к внутренним сервисам.<br>
+Порт: 8080<br>
+Подключение к PostgreSQL.<br>
+Роуты:<br>
+    /health — проверка состояния сервиса.<br>
+
+
+### Battle Service
+Основная задача: Обеспечивает создание и управление сражениями, хранение состояния поля битвы.<br>
+Порт: 8081<br>
+Подключение к PostgreSQL и Redis.<br>
+Роуты:<br>
+    /health — проверка состояния сервиса.<br>
+
+### Sheet Service
+Основная задача: Управление листами персонажей и монстров.<br>
+Порт: 8082<br>
+Подключение к PostgreSQL.<br>
+Роуты:<br>
+    /health — проверка состояния сервиса.<br>
+
+### NGINX
+Основная задача: Реверс-прокси для API Gateway и фронтенда.<br>
+Порт: 80<br>
 
 ## Разработчики 
 
