@@ -1,0 +1,5 @@
+package battle
+
+/**
+DTO структуры
+*/
