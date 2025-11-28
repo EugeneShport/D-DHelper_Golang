@@ -1,5 +1,0 @@
-package sheet
-
-/**
-DTO структуры
-*/
