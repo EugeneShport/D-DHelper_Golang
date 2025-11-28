@@ -17,10 +17,10 @@
 
 ```bash
 git clone https://gitlab.crja72.ru/team-31/dnd-battle-helper
-cd dnd-battle
+cd dnd-battle-helper
 ```
 
-2. Создайте .env файлы для каждого сервиса в services/<service>/config/
+2. Создайте .env файлы для каждого сервиса в services/ < service > /config/<br>
 Пример для api-gateway:
 
 .env
@@ -47,7 +47,7 @@ curl http://localhost:8080/health
 
 ## Тестирование
 
-todo
+TODO
 
 # Микросервисы
 ### API Gateway
@@ -75,6 +75,13 @@ todo
 ### NGINX
 Основная задача: Реверс-прокси для API Gateway и фронтенда.<br>
 Порт: 80<br>
+
+## Стек технологий
+Go 1.25+<br>
+PostgreSQL 18<br>
+Redis 8.4<br>
+Docker Compose<br>
+Nginx<br>
 
 ## Разработчики 
 

@@ -48,8 +48,8 @@ services:
 
   postgres-gateway:
     image: postgres:18.1-alpine
-    environment:
-      POSTGRES_DB: gateway
+    env_file:
+      - services/api-gateway/config/postgres.env
     volumes:
       - pg_gateway:/var/lib/postgresql/data
     networks:
@@ -84,8 +84,8 @@ services:
 
   postgres-sheet:
     image: postgres:18.1-alpine
-    environment:
-      POSTGRES_DB: sheet
+    env_file:
+      - services/sheet-service/config/postgres.env
     volumes:
       - pg_sheet:/var/lib/postgresql/data
     networks:
@@ -105,6 +105,7 @@ services:
     env_file:
       - services/battle-service/config/.env
       - services/battle-service/config/postgres.env
+      - services/battle-service/config/redis.env
     depends_on:
       postgres-battle:
         condition: service_healthy
@@ -122,8 +123,8 @@ services:
 
   postgres-battle:
     image: postgres:18.1-alpine
-    environment:
-      POSTGRES_DB: battle
+    env_file:
+      - services/battle-service/config/postgres.env
     volumes:
       - pg_battle:/var/lib/postgresql/data
     healthcheck:

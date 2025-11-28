@@ -1,14 +1,19 @@
 FROM nginx:1.29.3-alpine3.22
 
 USER root
-RUN apk upgrade --no-cache && \
-    rm -rf /var/cache/apk/* /tmp/*
+
+
+RUN apk upgrade --no-cache
+
 
 COPY --chown=nginx:nginx ./deploy/nginx/nginx.conf /etc/nginx/nginx.conf
 
-RUN mkdir -p /var/log/nginx /var/cache/nginx/client_temp && \
-    chown -R nginx:nginx /var/log/nginx /var/cache/nginx && \
-    chmod -R 755 /var/log/nginx /var/cache/nginx
+
+RUN mkdir -p /var/log/nginx \
+    /var/cache/nginx/client_temp \
+    /tmp && \
+    chown -R nginx:nginx /var/log/nginx /var/cache/nginx /tmp && \
+    chmod -R 755 /var/log/nginx /var/cache/nginx /tmp
 
 USER nginx
 

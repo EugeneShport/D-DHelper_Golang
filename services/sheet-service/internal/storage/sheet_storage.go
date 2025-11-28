@@ -3,11 +3,18 @@ package storage
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
+	"sheet-service/pkg/models"
 	"time"
 
+	"github.com/google/uuid"
 	_ "github.com/lib/pq"
 )
+
+type MonsterStorage struct {
+	db *sql.DB
+}
 
 func ConnectPostgres(dsn string) (*sql.DB, error) {
 	db, err := sql.Open("postgres", dsn)
@@ -23,4 +30,159 @@ func ConnectPostgres(dsn string) (*sql.DB, error) {
 	}
 
 	return db, nil
+}
+
+func NewMonsterStorage(db *sql.DB) *MonsterStorage {
+	return &MonsterStorage{db: db}
+}
+
+var (
+	ErrNotFound = errors.New("monster not found")
+)
+
+func (s *MonsterStorage) Create(ctx context.Context, m *models.Monster) (string, error) {
+	id := uuid.New().String()
+	now := time.Now()
+
+	query := `
+		INSERT INTO monsters (
+			id, name, max_hp, ac,
+			str, dex, con, int, wis, cha,
+			experience,
+			description, created_by, status,
+			created_at, updated_at
+		)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)
+	`
+
+	_, err := s.db.ExecContext(
+		ctx,
+		query,
+		id,
+		m.Name, m.MaxHP, m.AC,
+		m.Str, m.Dex, m.Con, m.Int, m.Wis, m.Cha,
+		m.Experience,
+		m.Description, m.CreatedBy, m.Status,
+		now, now,
+	)
+
+	if err != nil {
+		return "", err
+	}
+
+	return id, nil
+}
+func (s *MonsterStorage) GetByID(ctx context.Context, id string) (*models.Monster, error) {
+	query := `
+		SELECT
+			id, name, max_hp, ac,
+			str, dex, con, int, wis, cha,
+			experience,
+			description, created_by, status,
+			created_at, updated_at
+		FROM monsters
+		WHERE id = $1
+	`
+
+	var m models.Monster
+	err := s.db.QueryRowContext(ctx, query, id).Scan(
+		&m.ID, &m.Name, &m.MaxHP, &m.AC,
+		&m.Str, &m.Dex, &m.Con, &m.Int, &m.Wis, &m.Cha,
+		&m.Experience,
+		&m.Description, &m.CreatedBy, &m.Status,
+		&m.CreatedAt, &m.UpdatedAt,
+	)
+
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	return &m, nil
+}
+func (s *MonsterStorage) GetAll(ctx context.Context) ([]*models.Monster, error) {
+	query := `
+		SELECT
+			id, name, max_hp, ac,
+			str, dex, con, int, wis, cha,
+			experience,
+			description, created_by, status,
+			created_at, updated_at
+		FROM monsters
+		ORDER BY created_at DESC
+	`
+
+	rows, err := s.db.QueryContext(ctx, query)
+	if err != nil {
+		return nil, err
+	}
+	defer func(rows *sql.Rows) {
+		err := rows.Close()
+		if err != nil {
+
+		}
+	}(rows)
+
+	var monsters []*models.Monster
+
+	for rows.Next() {
+		var m models.Monster
+		err := rows.Scan(
+			&m.ID, &m.Name, &m.MaxHP, &m.AC,
+			&m.Str, &m.Dex, &m.Con, &m.Int, &m.Wis, &m.Cha,
+			&m.Experience,
+			&m.Description, &m.CreatedBy, &m.Status,
+			&m.CreatedAt, &m.UpdatedAt,
+		)
+		if err != nil {
+			return nil, err
+		}
+		monsters = append(monsters, &m)
+	}
+
+	return monsters, nil
+}
+
+func (s *MonsterStorage) Update(ctx context.Context, id string, update map[string]interface{}) error {
+	if len(update) == 0 {
+		return nil
+	}
+
+	query := `UPDATE monsters SET `
+	var params []interface{}
+	i := 1
+
+	for column, value := range update {
+		query += column + " = $" + fmt.Sprintf("%d", i) + ", "
+		params = append(params, value)
+		i++
+	}
+
+	query += "updated_at = NOW() WHERE id = $" + fmt.Sprintf("%d", i)
+	params = append(params, id)
+
+	_, err := s.db.ExecContext(ctx, query, params...)
+	if err != nil {
+		return err
+	}
+
+	return nil
+}
+
+func (s *MonsterStorage) Delete(ctx context.Context, id string) error {
+	query := `DELETE FROM monsters WHERE id = $1`
+
+	res, err := s.db.ExecContext(ctx, query, id)
+	if err != nil {
+		return err
+	}
+
+	n, _ := res.RowsAffected()
+	if n == 0 {
+		return ErrNotFound
+	}
+
+	return nil
 }
