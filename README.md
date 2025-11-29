@@ -1,7 +1,7 @@
 # D&D Battle helper 
 
 <p align="center">
-  <img src="web/image/dnd-logo.jpg" width="95%"  alt="dnd-logo"/>
+  <img src="web/static/image/dnd-logo.jpg" width="95%"  alt="dnd-logo"/>
 </p>
 
 Это микросервис для создания листов персонажей и монстров по D&D.
