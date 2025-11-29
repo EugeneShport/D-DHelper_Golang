@@ -1,3 +1,4 @@
+//go:generate mockgen -destination=mocks/mock_service.go -package=mocks sheet-service/internal/service SheetService)
 package handler
 
 import (
@@ -11,10 +12,10 @@ import (
 )
 
 type Handler struct {
-	Service *service.SheetService
+	Service service.SheetServiceInterface
 }
 
-func NewHandler(s *service.SheetService) *Handler {
+func NewHandler(s service.SheetServiceInterface) *Handler {
 	return &Handler{Service: s}
 }
 
