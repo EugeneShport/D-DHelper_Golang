@@ -3,19 +3,26 @@ package service
 import (
 	"context"
 	"sheet-service/internal/dto"
-	"sheet-service/internal/storage"
 	"sheet-service/pkg/models"
 	"time"
 )
 
-type SheetService struct {
-	Monsters *storage.MonsterStorage
+type MonsterRepository interface {
+	Create(ctx context.Context, m *models.Monster) (string, error)
+	GetByID(ctx context.Context, id string) (*models.Monster, error)
+	GetAll(ctx context.Context) ([]*models.Monster, error)
+	Update(ctx context.Context, id string, update map[string]interface{}) error
+	Delete(ctx context.Context, id string) error
 }
 
-func NewSheetService(ms *storage.MonsterStorage) *SheetService {
-	return &SheetService{
-		Monsters: ms,
-	}
+type SheetService struct {
+	Monsters MonsterRepository
+}
+
+var _ SheetServiceInterface = (*SheetService)(nil)
+
+func NewSheetService(repo MonsterRepository) *SheetService {
+	return &SheetService{Monsters: repo}
 }
 
 func (s *SheetService) CreateMonster(ctx context.Context, d dto.MonsterCreateDTO) (*models.Monster, error) {

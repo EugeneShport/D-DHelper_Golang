@@ -16,6 +16,10 @@ type MonsterStorage struct {
 	db *sql.DB
 }
 
+type SheetService struct {
+	Monsters MonsterRepository
+}
+
 func ConnectPostgres(dsn string) (*sql.DB, error) {
 	db, err := sql.Open("postgres", dsn)
 	if err != nil {
