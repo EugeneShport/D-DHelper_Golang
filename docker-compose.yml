@@ -1,6 +1,7 @@
 services:
 
   nginx:
+    container_name: nginx
     build:
       context: .
       dockerfile: deploy/nginx/Dockerfile
@@ -28,6 +29,7 @@ services:
       - dnd
 
   api-gateway:
+    container_name: api-gateway
     build:
       context: .
       dockerfile: services/api-gateway/Dockerfile
@@ -47,9 +49,10 @@ services:
       - dnd
 
   postgres-gateway:
+    container_name: postgres-gateway
     image: postgres:18.1-alpine
-    environment:
-      POSTGRES_DB: gateway
+    env_file:
+      - services/api-gateway/config/postgres.env
     volumes:
       - pg_gateway:/var/lib/postgresql/data
     networks:
@@ -63,6 +66,7 @@ services:
 
 
   sheet-service:
+    container_name: sheet-service
     build:
       context: .
       dockerfile: services/sheet-service/Dockerfile
@@ -84,8 +88,9 @@ services:
 
   postgres-sheet:
     image: postgres:18.1-alpine
-    environment:
-      POSTGRES_DB: sheet
+    container_name: postgres-sheet
+    env_file:
+      - services/sheet-service/config/postgres.env
     volumes:
       - pg_sheet:/var/lib/postgresql/data
     networks:
@@ -99,12 +104,14 @@ services:
 
 
   battle-service:
+    container_name: battle-service
     build:
       context: .
       dockerfile: services/battle-service/Dockerfile
     env_file:
       - services/battle-service/config/.env
       - services/battle-service/config/postgres.env
+      - services/battle-service/config/redis.env
     depends_on:
       postgres-battle:
         condition: service_healthy
@@ -122,8 +129,9 @@ services:
 
   postgres-battle:
     image: postgres:18.1-alpine
-    environment:
-      POSTGRES_DB: battle
+    container_name: postgres-battle
+    env_file:
+      - services/battle-service/config/postgres.env
     volumes:
       - pg_battle:/var/lib/postgresql/data
     healthcheck:
@@ -138,6 +146,7 @@ services:
 
   redis:
     image: redis:8.4.0-alpine
+    container_name: redis
     command: redis-server --save 60 1 --loglevel warning
     volumes:
       - redisdata:/data
@@ -149,6 +158,19 @@ services:
     restart: unless-stopped
     networks:
       - dnd
+
+  frontend:
+    build:
+      context: ./web
+      dockerfile: Dockerfile
+    ports:
+      - "80:80"
+    container_name: frontend
+    restart: unless-stopped
+    networks:
+      - dnd
+    depends_on:
+      - api-gateway
 
 volumes:
   nginx_cache:

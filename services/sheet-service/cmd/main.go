@@ -11,6 +11,7 @@ import (
 
 	"sheet-service/internal/config"
 	"sheet-service/internal/handler"
+	"sheet-service/internal/middleware"
 	"sheet-service/internal/service"
 	"sheet-service/internal/storage"
 )
@@ -29,15 +30,21 @@ func main() {
 		}
 	}()
 
-	svc := service.NewSheetService(db)
-	h := handler.NewHandler()
+	monsterStorage := storage.NewMonsterStorage(db)
+	svc := service.NewSheetService(monsterStorage)
+
+	h := handler.NewHandler(svc)
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("/health", h.Health)
+	mux.HandleFunc("/api/v1/monsters", h.MonstersHandler)     // GET, POST
+	mux.HandleFunc("/api/v1/monsters/", h.MonsterByIDHandler) // GET, PUT, DELETE
+
+	handlerWithMiddleware := middleware.CORSMiddleware(mux)
 
 	srv := &http.Server{
 		Addr:         ":" + cfg.HTTPPort,
-		Handler:      mux,
+		Handler:      handlerWithMiddleware,
 		ReadTimeout:  5 * time.Second,
 		WriteTimeout: 10 * time.Second,
 		IdleTimeout:  60 * time.Second,
@@ -64,5 +71,69 @@ func main() {
 	}
 
 	log.Println("Server exited cleanly")
-	_ = svc // заглушка
+
 }
+
+/*
+// Инициализация тестовыми данными
+func initTestData() {
+	testMonsters := []Monster{
+		{
+			ID:          uuid.New().String(),
+			Name:        "Древний красный дракон",
+			MaxHP:       546,
+			AC:          22,
+			Str:         30,
+			Dex:         10,
+			Con:         29,
+			Int:         18,
+			Wis:         15,
+			Cha:         23,
+			Description: "Могущественный дракон, извергающий пламя. Имеет сопротивление к магии.",
+			CreatedBy:   "Мастер",
+			CreatedAt:   time.Now(),
+			UpdatedAt:   time.Now(),
+		},
+		{
+			ID:          uuid.New().String(),
+			Name:        "Лич",
+			MaxHP:       135,
+			AC:          17,
+			Str:         11,
+			Dex:         16,
+			Con:         16,
+			Int:         20,
+			Wis:         14,
+			Cha:         16,
+			Description: "Бессмертный некромант, повелевающий армией мертвых.",
+			CreatedBy:   "Мастер",
+			CreatedAt:   time.Now(),
+			UpdatedAt:   time.Now(),
+		},
+		{
+			ID:          uuid.New().String(),
+			Name:        "Гоблин",
+			MaxHP:       7,
+			AC:          15,
+			Str:         8,
+			Dex:         14,
+			Con:         10,
+			Int:         10,
+			Wis:         8,
+			Cha:         8,
+			Description: "Маленькое злобное существо, охотящееся стаями.",
+			CreatedBy:   "Мастер",
+			CreatedAt:   time.Now(),
+			UpdatedAt:   time.Now(),
+		},
+	}
+
+	store.Lock()
+	for i := range testMonsters {
+		store.monsters[testMonsters[i].ID] = &testMonsters[i]
+	}
+	store.Unlock()
+
+	fmt.Printf("Добавлено %d тестовых монстров\n", len(testMonsters))
+}
+*/
