@@ -19,6 +19,9 @@ func NewHandler(s *service.SheetService) *Handler {
 }
 
 func (h *Handler) Health(w http.ResponseWriter, r *http.Request) {
+	log.Printf("Handling %s %s", r.Method, r.URL.Path)
+	w.Header().Set("X-Debug-Handler", "SheetService")
+
 	w.WriteHeader(http.StatusOK)
 	_, err := w.Write([]byte("OK"))
 	if err != nil {
@@ -27,6 +30,9 @@ func (h *Handler) Health(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) MonstersHandler(w http.ResponseWriter, r *http.Request) {
+	log.Printf("Handling %s %s", r.Method, r.URL.Path)
+	w.Header().Set("X-Debug-Handler", "SheetService")
+
 	switch r.Method {
 	case http.MethodGet:
 		h.getAllMonsters(w, r)
@@ -38,6 +44,9 @@ func (h *Handler) MonstersHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) MonsterByIDHandler(w http.ResponseWriter, r *http.Request) {
+	log.Printf("Handling %s %s", r.Method, r.URL.Path)
+	w.Header().Set("X-Debug-Handler", "SheetService")
+
 	// Извлекаем id
 	id := strings.TrimPrefix(r.URL.Path, "/monsters/")
 	if id == "" {
@@ -59,6 +68,9 @@ func (h *Handler) MonsterByIDHandler(w http.ResponseWriter, r *http.Request) {
 
 // Получить всех монстров
 func (h *Handler) getAllMonsters(w http.ResponseWriter, r *http.Request) {
+	log.Printf("Handling %s %s", r.Method, r.URL.Path)
+	w.Header().Set("X-Debug-Handler", "SheetService")
+
 	monsters, err := h.Service.GetAllMonsters(context.Background())
 	if err != nil {
 		http.Error(w, "Failed to fetch monsters", http.StatusInternalServerError)
@@ -69,6 +81,9 @@ func (h *Handler) getAllMonsters(w http.ResponseWriter, r *http.Request) {
 
 // Получить одного монстра по ID
 func (h *Handler) getMonster(w http.ResponseWriter, r *http.Request, id string) {
+	log.Printf("Handling %s %s", r.Method, r.URL.Path)
+	w.Header().Set("X-Debug-Handler", "SheetService")
+
 	m, err := h.Service.GetMonster(context.Background(), id)
 	if err != nil {
 		http.Error(w, "Monster not found", http.StatusNotFound)
@@ -79,6 +94,9 @@ func (h *Handler) getMonster(w http.ResponseWriter, r *http.Request, id string) 
 
 // Создать нового монстра
 func (h *Handler) createMonster(w http.ResponseWriter, r *http.Request) {
+	log.Printf("Handling %s %s", r.Method, r.URL.Path)
+	w.Header().Set("X-Debug-Handler", "SheetService")
+
 	var m dto.MonsterCreateDTO
 	if err := json.NewDecoder(r.Body).Decode(&m); err != nil {
 		http.Error(w, "Invalid JSON", http.StatusBadRequest)
@@ -97,6 +115,9 @@ func (h *Handler) createMonster(w http.ResponseWriter, r *http.Request) {
 
 // Обновить монстра
 func (h *Handler) updateMonster(w http.ResponseWriter, r *http.Request, id string) {
+	log.Printf("Handling %s %s", r.Method, r.URL.Path)
+	w.Header().Set("X-Debug-Handler", "SheetService")
+
 	var m dto.MonsterUpdateDTO
 	if err := json.NewDecoder(r.Body).Decode(&m); err != nil {
 		http.Error(w, "Invalid JSON", http.StatusBadRequest)
@@ -115,6 +136,9 @@ func (h *Handler) updateMonster(w http.ResponseWriter, r *http.Request, id strin
 
 // Удалить монстра
 func (h *Handler) deleteMonster(w http.ResponseWriter, r *http.Request, id string) {
+	log.Printf("Handling %s %s", r.Method, r.URL.Path)
+	w.Header().Set("X-Debug-Handler", "SheetService")
+
 	err := h.Service.DeleteMonster(context.Background(), id)
 	if err != nil {
 		http.Error(w, "Failed to delete monster", http.StatusInternalServerError)

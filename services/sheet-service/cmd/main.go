@@ -7,11 +7,11 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	migration "sheet-service/migrations"
 	"time"
 
 	"sheet-service/internal/config"
 	"sheet-service/internal/handler"
-	"sheet-service/internal/middleware"
 	"sheet-service/internal/service"
 	"sheet-service/internal/storage"
 )
@@ -30,6 +30,8 @@ func main() {
 		}
 	}()
 
+	migration.RunMigrations(db, "/app/migrations")
+
 	monsterStorage := storage.NewMonsterStorage(db)
 	svc := service.NewSheetService(monsterStorage)
 
@@ -37,14 +39,12 @@ func main() {
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("/health", h.Health)
-	mux.HandleFunc("/api/v1/monsters", h.MonstersHandler)     // GET, POST
-	mux.HandleFunc("/api/v1/monsters/", h.MonsterByIDHandler) // GET, PUT, DELETE
-
-	handlerWithMiddleware := middleware.CORSMiddleware(mux)
+	mux.HandleFunc("/v1/monsters", h.MonstersHandler)
+	mux.HandleFunc("/v1/monsters/", h.MonsterByIDHandler)
 
 	srv := &http.Server{
 		Addr:         ":" + cfg.HTTPPort,
-		Handler:      handlerWithMiddleware,
+		Handler:      mux,
 		ReadTimeout:  5 * time.Second,
 		WriteTimeout: 10 * time.Second,
 		IdleTimeout:  60 * time.Second,
@@ -57,7 +57,7 @@ func main() {
 		}
 	}()
 
-	// GS
+	// graceful shutdown
 	quit := make(chan os.Signal, 1)
 	signal.Notify(quit, os.Interrupt)
 	<-quit
@@ -71,7 +71,6 @@ func main() {
 	}
 
 	log.Println("Server exited cleanly")
-
 }
 
 /*
