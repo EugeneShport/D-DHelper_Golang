@@ -50,8 +50,8 @@ func main() {
 	mux.HandleFunc("/health", rootHandler.Health)
 
 	// на sheet-service
-	mux.HandleFunc("/api/v1/monsters", monstersHandler.Handle)
-	mux.HandleFunc("/api/v1/monsters/", monstersHandler.Handle)
+	mux.HandleFunc("/v1/monsters", monstersHandler.Handle)
+	mux.HandleFunc("/v1/monsters/", monstersHandler.Handle)
 
 	_ = gatewayService // пока не используется
 

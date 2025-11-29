@@ -151,11 +151,11 @@
                     <textarea id="description" name="description" rows="4" placeholder="Опишите монстра, его способности, атаки..."></textarea>
                 </div>
 
-                <div class="form-actions">
-                    <button type="submit" class="btn-primary" id="submit-btn">Создать монстра</button>
-                    <button type="button" class="btn-secondary" id="cancel-btn" style="display:none;">Отмена</button>
-                </div>
-            </form>
+        <div class="form-actions">
+            <button type="submit" class="btn-primary" id="submit-btn">Создать монстра</button>
+            <button type="button" class="btn-secondary" id="cancel-btn" style="display:none;">Отмена</button>
+        </div>
+        </form>
         </div>
 
         <!-- Список монстров -->
@@ -167,36 +167,36 @@
                     <button class="btn-primary" onclick="addMockData()">🎲 Тестовые данные</button>
                 </div>
             </div>
-            
+
             <div id="monsters-list">
                 <p>Загрузка монстров...</p>
             </div>
         </div>
-    </div>
+        </div>
 
-    <script>
-        // Конфигурация
-        const API_BASE = '/api/v1/monsters';
-        
-        // Глобальные переменные
-        let monsters = [];
-        let editingMonsterId = null;
+        <script>
+            // Конфигурация
+            const API_BASE = '/api/v1/monsters';
 
-        // Функция для расчета модификатора
-        function calculateModifier(score) {
+            // Глобальные переменные
+            let monsters = [];
+            let editingMonsterId = null;
+
+            // Функция для расчета модификатора
+            function calculateModifier(score) {
             return Math.floor((score - 10) / 2);
         }
 
-        // Показать уведомление
-        function showNotification(message, type = 'success') {
+            // Показать уведомление
+            function showNotification(message, type = 'success') {
             const notification = document.createElement('div');
             notification.className = `notification ${type}`;
             notification.textContent = message;
             document.body.appendChild(notification);
-            
+
             setTimeout(() => {
-                notification.remove();
-            }, 3000);
+            notification.remove();
+        }, 3000);
         }
 
         // Обновление модификаторов при изменении характеристик

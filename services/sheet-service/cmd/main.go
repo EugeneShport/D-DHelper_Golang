@@ -39,8 +39,8 @@ func main() {
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("/health", h.Health)
-	mux.HandleFunc("/api/v1/monsters", h.MonstersHandler)
-	mux.HandleFunc("/api/v1/monsters/", h.MonsterByIDHandler)
+	mux.HandleFunc("/v1/monsters", h.MonstersHandler)
+	mux.HandleFunc("/v1/monsters/", h.MonsterByIDHandler)
 
 	srv := &http.Server{
 		Addr:         ":" + cfg.HTTPPort,

@@ -16,6 +16,7 @@ func NewMonstersHandler(s *service.MonstersService) *MonstersHandler {
 }
 
 func (h *MonstersHandler) Handle(w http.ResponseWriter, r *http.Request) {
+
 	log.Printf("Handling %s %s", r.Method, r.URL.Path)
 	w.Header().Set("X-Debug-Handler", "APIGateway")
 
@@ -29,12 +30,15 @@ func (h *MonstersHandler) Handle(w http.ResponseWriter, r *http.Request) {
 	}
 	defer resp.Body.Close()
 
-	for key, values := range resp.Header {
-		for _, value := range values {
-			w.Header().Add(key, value)
+	for k, values := range resp.Header {
+		for _, v := range values {
+			w.Header().Set(k, v)
 		}
 	}
 
 	w.WriteHeader(resp.StatusCode)
-	io.Copy(w, resp.Body)
+
+	if _, err := io.Copy(w, resp.Body); err != nil {
+		log.Printf("Failed to copy response body to client: %v", err)
+	}
 }
