@@ -5,13 +5,13 @@ import (
 	"net/http"
 )
 
-type Handler struct{}
+type RootHandler struct{}
 
-func NewHandler() *Handler {
-	return &Handler{}
+func NewHandler() *RootHandler {
+	return &RootHandler{}
 }
 
-func (h *Handler) Health(w http.ResponseWriter, r *http.Request) {
+func (h *RootHandler) Health(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusOK)
 	_, err := w.Write([]byte("OK"))
 	if err != nil {

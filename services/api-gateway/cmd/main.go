@@ -1,6 +1,14 @@
 package main
 
 import (
+	"api-gateway/internal/client"
+	"api-gateway/internal/config"
+	"api-gateway/internal/handler"
+	"api-gateway/internal/middleware"
+	"api-gateway/internal/service"
+	"api-gateway/internal/storage"
+	"database/sql"
+
 	"context"
 	"errors"
 	"log"
@@ -8,11 +16,6 @@ import (
 	"os"
 	"os/signal"
 	"time"
-
-	"api-gateway/internal/config"
-	"api-gateway/internal/handler"
-	"api-gateway/internal/service"
-	"api-gateway/internal/storage"
 )
 
 func main() {
@@ -23,46 +26,70 @@ func main() {
 	if err != nil {
 		log.Fatalf("failed to connect to postgres: %v", err)
 	}
-	defer func() {
-		if err := db.Close(); err != nil {
-			log.Printf("failed to close db: %v", err)
-		}
-	}()
+	defer func(db *sql.DB) {
+		err := db.Close()
+		if err != nil {
 
-	svc := service.NewGatewayService(db)
-	h := handler.NewHandler()
+		}
+	}(db)
+
+	log.Println("PostgreSQL connected")
+
+	gatewayService := service.NewGatewayService(db)
+
+	sheetClient := client.NewSheetClient("http://sheet-service:8082")
+
+	monstersService := service.NewMonstersService(sheetClient)
+
+	rootHandler := handler.NewHandler()
+	monstersHandler := handler.NewMonstersHandler(monstersService)
 
 	mux := http.NewServeMux()
-	mux.HandleFunc("/health", h.Health)
+
+	// health
+	mux.HandleFunc("/health", rootHandler.Health)
+
+	// на sheet-service
+	mux.HandleFunc("/api/v1/monsters", monstersHandler.Handle)
+	mux.HandleFunc("/api/v1/monsters/", monstersHandler.Handle)
+
+	_ = gatewayService // пока не используется
+
+	handlerChain :=
+		middleware.CORS(
+			middleware.Logging(
+				middleware.Recovery(mux),
+			),
+		)
 
 	srv := &http.Server{
 		Addr:         ":" + cfg.HTTPPort,
-		Handler:      mux,
+		Handler:      handlerChain,
 		ReadTimeout:  5 * time.Second,
 		WriteTimeout: 10 * time.Second,
 		IdleTimeout:  60 * time.Second,
 	}
 
 	go func() {
-		log.Printf("HTTP server running on port %s", cfg.HTTPPort)
+		log.Printf("API Gateway running on port %s", cfg.HTTPPort)
 		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			log.Fatalf("server error: %v", err)
 		}
 	}()
 
-	// GS
+	// Graceful shutdown
 	quit := make(chan os.Signal, 1)
 	signal.Notify(quit, os.Interrupt)
 	<-quit
 
-	log.Println("Shutting down server...")
+	log.Println("Shutting down API Gateway...")
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
+
 	if err := srv.Shutdown(ctx); err != nil {
 		log.Fatalf("forced shutdown: %v", err)
 	}
 
-	log.Println("Server exited cleanly")
-	_ = svc // заглушка
+	log.Println("API Gateway exited cleanly")
 }
