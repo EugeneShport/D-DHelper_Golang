@@ -49,7 +49,8 @@ func (h *Handler) MonsterByIDHandler(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("X-Debug-Handler", "SheetService")
 
 	// Извлекаем id
-	id := strings.TrimPrefix(r.URL.Path, "/monsters/")
+	id := strings.TrimPrefix(r.URL.Path, "/v1/monsters/")
+	id = strings.TrimPrefix(id, "/monsters/")
 	if id == "" {
 		http.Error(w, "ID is required", http.StatusBadRequest)
 		return
