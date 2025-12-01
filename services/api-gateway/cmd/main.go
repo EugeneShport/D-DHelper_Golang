@@ -16,6 +16,8 @@ import (
 	"os"
 	"os/signal"
 	"time"
+
+	"github.com/prometheus/client_golang/prometheus/promhttp"
 )
 
 func main() {
@@ -49,7 +51,13 @@ func main() {
 	// health
 	mux.HandleFunc("/health", rootHandler.Health)
 
-	// на sheet-service
+	// Статус всех сервисов для фронтенда
+	mux.HandleFunc("/status", rootHandler.Status)
+
+	// метрики prometheus
+	mux.Handle("/metrics", promhttp.Handler())
+
+	// запросы в sheet-service
 	mux.HandleFunc("/v1/monsters", monstersHandler.Handle)
 	mux.HandleFunc("/v1/monsters/", monstersHandler.Handle)
 

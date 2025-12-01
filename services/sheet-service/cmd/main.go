@@ -7,13 +7,18 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
-	migration "sheet-service/migrations"
 	"time"
 
 	"sheet-service/internal/config"
 	"sheet-service/internal/handler"
+	"sheet-service/internal/middleware"
 	"sheet-service/internal/service"
 	"sheet-service/internal/storage"
+	migration "sheet-service/migrations"
+
+	"github.com/prometheus/client_golang/prometheus"
+	"github.com/prometheus/client_golang/prometheus/collectors"
+	"github.com/prometheus/client_golang/prometheus/promhttp"
 )
 
 func main() {
@@ -37,10 +42,29 @@ func main() {
 
 	h := handler.NewHandler(svc)
 
+	reg := prometheus.NewRegistry()
+
+	// Стандартные метрики Go и процесса
+	reg.MustRegister(collectors.NewGoCollector())
+	reg.MustRegister(collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}))
+
+	// Счётчик созданных мобов
+	monsterCounter := prometheus.NewCounter(
+		prometheus.CounterOpts{
+			Name: "sheetservice_monsters_created_total",
+			Help: "Total number of monsters created",
+		},
+	)
+	reg.MustRegister(monsterCounter)
+
 	mux := http.NewServeMux()
 	mux.HandleFunc("/health", h.Health)
-	mux.HandleFunc("/v1/monsters", h.MonstersHandler)
-	mux.HandleFunc("/v1/monsters/", h.MonsterByIDHandler)
+
+	// метрики prometheus
+	mux.Handle("/metrics", promhttp.HandlerFor(reg, promhttp.HandlerOpts{}))
+
+	mux.HandleFunc("/v1/monsters", middleware.WithMetrics("/v1/monsters", h.MonstersHandler))
+	mux.HandleFunc("/v1/monsters/", middleware.WithMetrics("/v1/monsters/:id", h.MonsterByIDHandler))
 
 	srv := &http.Server{
 		Addr:         ":" + cfg.HTTPPort,

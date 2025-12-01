@@ -1,6 +1,7 @@
 package main
 
 import (
+	"battle-service/internal/middleware"
 	"context"
 	"errors"
 	"log"
@@ -13,6 +14,11 @@ import (
 	"battle-service/internal/handler"
 	"battle-service/internal/service"
 	"battle-service/internal/storage"
+	migration "battle-service/migrations"
+
+	"github.com/prometheus/client_golang/prometheus"
+	"github.com/prometheus/client_golang/prometheus/collectors"
+	"github.com/prometheus/client_golang/prometheus/promhttp"
 )
 
 func main() {
@@ -39,11 +45,33 @@ func main() {
 		}
 	}()
 
+	migration.RunMigrations(db, "/app/migrations")
+
 	svc := service.NewBattleService(db, rdb)
 	h := handler.NewHandler(db, rdb)
 
+	// метрика: стандартные метрики Go и процесса
+	reg := prometheus.NewRegistry()
+	reg.MustRegister(collectors.NewGoCollector())
+	reg.MustRegister(collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}))
+	reg.MustRegister(middleware.HTTPRequests, middleware.HTTPDuration)
+
+	// метрика: количество созданных боев
+	battleCounter := prometheus.NewCounter(
+		prometheus.CounterOpts{
+			Name: "battleservice_battles_created_total",
+			Help: "Total number of battles created",
+		},
+	)
+	reg.MustRegister(battleCounter)
+
 	mux := http.NewServeMux()
 	mux.HandleFunc("/health", h.Health)
+
+	mux.Handle("/metrics", promhttp.HandlerFor(reg, promhttp.HandlerOpts{}))
+
+	mux.HandleFunc("/v1/battles", middleware.WithMetrics("/v1/battles", h.BattlesHandler))
+	mux.HandleFunc("/v1/battles/", middleware.WithMetrics("/v1/battles/:id", h.BattleByIDHandler))
 
 	srv := &http.Server{
 		Addr:         ":" + cfg.HTTPPort,
