@@ -9,6 +9,8 @@ import (
 	"sheet-service/internal/dto"
 	"sheet-service/internal/service"
 	"strings"
+
+	"github.com/prometheus/client_golang/prometheus/promhttp"
 )
 
 type Handler struct {
@@ -21,13 +23,18 @@ func NewHandler(s service.SheetServiceInterface) *Handler {
 
 func (h *Handler) Health(w http.ResponseWriter, r *http.Request) {
 	log.Printf("Handling %s %s", r.Method, r.URL.Path)
+	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("X-Debug-Handler", "SheetService")
 
 	w.WriteHeader(http.StatusOK)
-	_, err := w.Write([]byte("OK"))
+	_, err := w.Write([]byte(`{"status":"ok"}`))
 	if err != nil {
 		log.Printf("failed to write response for %s %s: %v", r.Method, r.URL.Path, err)
 	}
+}
+
+func (h *Handler) MetricsHandler() http.Handler {
+	return promhttp.Handler()
 }
 
 func (h *Handler) MonstersHandler(w http.ResponseWriter, r *http.Request) {

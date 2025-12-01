@@ -51,27 +51,18 @@ docker compose up --build
 
 4. Проверка работы:<br>
 
-   *API Gateway*
 ```bash
-curl http://localhost:8080/health
+curl http://localhost/api/health
 
+# успешный ответ 
+
+StatusCode        : 200
+StatusDescription : OK
+Content           : {"api_gateway":"ok","battle":"ok","sheet":"ok"}
 ```
-
-  *Sheet Service*
+Метрики 
 ```bash
-curl http://localhost:8082/health
-
-```
-
-  *Battle Service*
-```bash
-curl http://localhost:8081/health
-
-```
-
- *NGINX*
-```bash
-curl http://localhost/health
+curl http://localhost/api/metrics
 ```
 
 После запуска проект доступен по адресам:
