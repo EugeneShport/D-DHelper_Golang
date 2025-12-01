@@ -51,6 +51,9 @@ func main() {
 	// health
 	mux.HandleFunc("/health", rootHandler.Health)
 
+	// Статус всех сервисов для фронтенда
+	mux.HandleFunc("/status", rootHandler.Status)
+
 	// метрики prometheus
 	mux.Handle("/metrics", promhttp.Handler())
 

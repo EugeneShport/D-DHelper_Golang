@@ -52,7 +52,7 @@ docker compose up --build
 4. Проверка работы:<br>
 
 ```bash
-curl http://localhost/api/health
+curl http://localhost/api/status
 
 # успешный ответ 
 

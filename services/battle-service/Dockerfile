@@ -17,23 +17,21 @@ RUN --mount=type=cache,target=/root/.cache/go-build \
 
 FROM alpine:3.22 AS final
 
-RUN apk upgrade --no-cache && \
-    apk add --no-cache ca-certificates wget && \
-    addgroup -S app && adduser -S app -G app && \
-    rm -rf /var/cache/apk/* /tmp/*
+RUN apk --no-cache add ca-certificates && \
+    addgroup -S app && adduser -S app -G app
 
 WORKDIR /app
 
 COPY --from=builder --chown=app:app /battle-service .
-COPY --chown=app:app services/battle-service/migrations/ ./migrations/
+COPY --chown=app:app services/battle-service/migrations ./migrations/
+
+RUN chmod -R 755 /app/migrations && find /app/migrations -type f -exec chmod 644 {} \;
 
 USER app
 
-HEALTHCHECK --interval=15s --timeout=3s --start-period=10s --retries=3 \
-    CMD wget -qO- http://localhost:8081/health >/dev/null 2>&1 || exit 1
-
 EXPOSE 8081
 
-STOPSIGNAL SIGTERM
+HEALTHCHECK --interval=15s --timeout=3s --start-period=15s --retries=5 \
+    CMD wget --no-verbose --tries=1 --spider http://localhost:8081/health || exit 1
 
 CMD ["./battle-service"]
