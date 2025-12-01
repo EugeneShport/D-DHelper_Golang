@@ -46,6 +46,10 @@ func main() {
 	rootHandler := handler.NewHandler()
 	monstersHandler := handler.NewMonstersHandler(monstersService)
 
+	userStorage := storage.NewUserStorage(db)
+	userService := service.NewUserService(userStorage)
+	userHandler := handler.NewUserHandler(userService)
+
 	mux := http.NewServeMux()
 
 	// health
@@ -56,6 +60,9 @@ func main() {
 
 	// метрики prometheus
 	mux.Handle("/metrics", promhttp.Handler())
+
+	// регистрация нового пользователя
+	mux.HandleFunc("/v1/registration", userHandler.Registration)
 
 	// запросы в sheet-service
 	mux.HandleFunc("/v1/monsters", monstersHandler.Handle)
