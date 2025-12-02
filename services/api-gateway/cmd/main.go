@@ -7,7 +7,7 @@ import (
 	"api-gateway/internal/middleware"
 	"api-gateway/internal/service"
 	"api-gateway/internal/storage"
-	"database/sql"
+	migration "api-gateway/migrations"
 
 	"context"
 	"errors"
@@ -22,60 +22,59 @@ import (
 
 func main() {
 
+	// Загрузка config
 	cfg := config.Load()
 
-	db, err := storage.ConnectPostgres(cfg.DatabaseURL)
+	// Подключение к БД
+	dbService, err := service.NewDBService(cfg.DatabaseURL)
 	if err != nil {
-		log.Fatalf("failed to connect to postgres: %v", err)
+		log.Fatalf("DB connection failed: %v", err)
 	}
-	defer func(db *sql.DB) {
-		err := db.Close()
+	defer func(dbService *service.DBService) {
+		err := dbService.Close()
 		if err != nil {
 
 		}
-	}(db)
+	}(dbService)
 
+	migration.RunMigrations(dbService.DB, "/app/migrations")
 	log.Println("PostgreSQL connected")
 
-	gatewayService := service.NewGatewayService(db)
-
+	// Services
 	sheetClient := client.NewSheetClient("http://sheet-service:8082")
-
 	monstersService := service.NewMonstersService(sheetClient)
 
-	rootHandler := handler.NewHandler()
-	monstersHandler := handler.NewMonstersHandler(monstersService)
-
-	userStorage := storage.NewUserStorage(db)
+	userStorage := storage.NewUserStorage(dbService.DB)
 	userService := service.NewUserService(userStorage)
+	sessionStorage := storage.NewSessionStorage(dbService.DB)
+	authService := service.NewAuthService(sessionStorage)
+
+	// Handlers
+	rootHandler := handler.NewHandler()
 	userHandler := handler.NewUserHandler(userService)
+	authHandler := handler.NewAuthHandler(userService, authService)
+	monstersHandler := handler.NewMonstersHandler(monstersService)
 
 	mux := http.NewServeMux()
 
-	// health
+	// Публичные эндпоинты
 	mux.HandleFunc("/health", rootHandler.Health)
+	mux.HandleFunc("/status", rootHandler.Status) // Статус всех сервисов для фронтенда
+	mux.Handle("/metrics", promhttp.Handler())    // метрики prometheus
+	mux.HandleFunc("/v1/register", authHandler.Register)
+	mux.HandleFunc("/v1/login", authHandler.Login)
 
-	// Статус всех сервисов для фронтенда
-	mux.HandleFunc("/status", rootHandler.Status)
+	// Защищенные эндпоинты
+	mux.Handle("/v1/users", middleware.AuthMiddleware(authService)(http.HandlerFunc(userHandler.ServeUsers)))
+	mux.Handle("/v1/monsters", middleware.AuthMiddleware(authService)(http.HandlerFunc(monstersHandler.Handle)))
+	mux.Handle("/v1/monsters/", middleware.AuthMiddleware(authService)(http.HandlerFunc(monstersHandler.Handle)))
+	mux.Handle("/v1/logout", middleware.AuthMiddleware(authService)(http.HandlerFunc(authHandler.Logout)))
 
-	// метрики prometheus
-	mux.Handle("/metrics", promhttp.Handler())
-
-	// регистрация нового пользователя
-	mux.HandleFunc("/v1/registration", userHandler.Registration)
-
-	// запросы в sheet-service
-	mux.HandleFunc("/v1/monsters", monstersHandler.Handle)
-	mux.HandleFunc("/v1/monsters/", monstersHandler.Handle)
-
-	_ = gatewayService // пока не используется
-
-	handlerChain :=
-		middleware.CORS(
-			middleware.Logging(
-				middleware.Recovery(mux),
-			),
-		)
+	handlerChain := middleware.CORS(
+		middleware.Logging(
+			middleware.Recovery(mux),
+		),
+	)
 
 	srv := &http.Server{
 		Addr:         ":" + cfg.HTTPPort,

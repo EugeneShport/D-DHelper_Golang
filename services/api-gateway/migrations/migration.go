@@ -2,6 +2,7 @@ package migration
 
 import (
 	"database/sql"
+	"errors"
 	"log"
 
 	"github.com/golang-migrate/migrate/v4"
@@ -24,8 +25,12 @@ func RunMigrations(db *sql.DB, migrationsPath string) {
 	}
 
 	err = m.Up()
-	if err != nil && err != migrate.ErrNoChange {
-		log.Fatalf("Migration failed: %v", err)
+	if err != nil {
+		if errors.Is(err, migrate.ErrNoChange) {
+			log.Println("No migrations to apply")
+		} else {
+			log.Fatalf("Migration failed: %v", err)
+		}
 	}
 
 	log.Println("Migrations applied successfully")
