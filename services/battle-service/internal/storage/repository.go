@@ -14,7 +14,7 @@ type BattleRepository interface {
 	GetScenesByUser(ctx context.Context, userID uuid.UUID) ([]*models.Scene, error)
 	UpdateScene(ctx context.Context, scene *models.Scene) error
 	DeleteScene(ctx context.Context, id uuid.UUID) error
-	GetAllScenes(ctx context.Context) ([]*models.Scene, error) // для фронтенда
+	GetAllScenes(ctx context.Context, userID uuid.UUID) ([]*models.Scene, error) // для фронтенда
 
 	CreateParticipant(ctx context.Context, participant *models.SceneParticipant) error
 	GetSceneParticipants(ctx context.Context, sceneID uuid.UUID) ([]*models.SceneParticipant, error)

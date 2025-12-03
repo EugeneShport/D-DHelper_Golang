@@ -127,8 +127,8 @@ func (s *BattleService) CreateScene(ctx context.Context, req *dto.SceneCreateDTO
 }
 
 // GetAllScenes возвращает все сцены
-func (s *BattleService) GetAllScenes(ctx context.Context) ([]*dto.SceneListDTO, error) {
-	scenes, err := s.repo.GetAllScenes(ctx)
+func (s *BattleService) GetAllScenes(ctx context.Context, userID uuid.UUID) ([]*dto.SceneListDTO, error) {
+	scenes, err := s.repo.GetAllScenes(ctx, userID)
 	if err != nil {
 		return nil, err
 	}
