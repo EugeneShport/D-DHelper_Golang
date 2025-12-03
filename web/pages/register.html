@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Регистрация</title>
+    <style>
+        body { font-family: Arial, sans-serif; display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0; background: #f0f0f0; }
+        .container { background: white; padding: 2em; border-radius: 10px; box-shadow: 0 0 10px rgba(0,0,0,0.1); width: 300px; text-align: center; }
+        input, button { padding: 0.5em; margin: 0.5em 0; width: 100%; box-sizing: border-box; }
+        .toggle { margin-top: 1em; font-size: 0.9em; cursor: pointer; color: blue; text-decoration: underline; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>Регистрация</h2>
+    <form method="POST" action="/api/v1/register">
+        <input type="text" name="username" placeholder="Имя пользователя" required>
+        <input type="password" name="password" placeholder="Пароль" required>
+        <input type="email" name="email" placeholder="Email" required>
+        <button type="submit">Зарегистрироваться</button>
+    </form>
+    {{if .Error}}<p style="color:red;">{{.Error}}</p>{{end}}
+    <p class="toggle"><a href="/pages/login.html">Уже есть аккаунт? Войти</a></p>
+</div>
+
+</body>
+</html>

@@ -9,10 +9,6 @@ import (
 	_ "github.com/lib/pq"
 )
 
-type UserStorage struct {
-	DB *sql.DB
-}
-
 func ConnectPostgres(dsn string) (*sql.DB, error) {
 	db, err := sql.Open("postgres", dsn)
 	if err != nil {
