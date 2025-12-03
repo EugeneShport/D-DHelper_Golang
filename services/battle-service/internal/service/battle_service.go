@@ -1,16 +1,29 @@
 package service
 
 import (
-	"database/sql"
-
-	"github.com/redis/go-redis/v9"
+	"battle-service/internal/storage"
 )
 
+/*
+	Основная структура и конструктор
+*/
+
+// BattleService основной сервис
 type BattleService struct {
-	DB  *sql.DB
-	RDB *redis.Client
+	repo        storage.BattleRepository
+	cache       storage.BattleCache
+	sheetClient storage.SheetClient
 }
 
-func NewBattleService(db *sql.DB, rdb *redis.Client) *BattleService {
-	return &BattleService{DB: db, RDB: rdb}
+// NewBattleService конструктор
+func NewBattleService(
+	repo storage.BattleRepository,
+	cache storage.BattleCache,
+	sheetClient storage.SheetClient,
+) *BattleService {
+	return &BattleService{
+		repo:        repo,
+		cache:       cache,
+		sheetClient: sheetClient,
+	}
 }
