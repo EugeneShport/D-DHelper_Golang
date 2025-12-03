@@ -61,14 +61,16 @@ func main() {
 	mux.HandleFunc("/health", rootHandler.Health)
 	mux.HandleFunc("/status", rootHandler.Status) // Статус всех сервисов для фронтенда
 	mux.Handle("/metrics", promhttp.Handler())    // метрики prometheus
+
 	mux.HandleFunc("/v1/register", authHandler.Register)
 	mux.HandleFunc("/v1/login", authHandler.Login)
 
 	// Защищенные эндпоинты
 	mux.Handle("/v1/users", middleware.AuthMiddleware(authService)(http.HandlerFunc(userHandler.ServeUsers)))
+	mux.Handle("/v1/logout", middleware.AuthMiddleware(authService)(http.HandlerFunc(authHandler.Logout)))
+
 	mux.Handle("/v1/monsters", middleware.AuthMiddleware(authService)(http.HandlerFunc(monstersHandler.Handle)))
 	mux.Handle("/v1/monsters/", middleware.AuthMiddleware(authService)(http.HandlerFunc(monstersHandler.Handle)))
-	mux.Handle("/v1/logout", middleware.AuthMiddleware(authService)(http.HandlerFunc(authHandler.Logout)))
 
 	handlerChain := middleware.CORS(
 		middleware.Logging(
