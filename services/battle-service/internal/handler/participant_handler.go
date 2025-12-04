@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"battle-service/internal/clients"
 	"battle-service/internal/dto"
 	"battle-service/internal/service"
 	"context"
@@ -13,14 +14,18 @@ import (
 
 type ParticipantHandler struct {
 	BattleService *service.BattleService
+	gateway       clients.GatewayClient
 }
 
-func NewParticipantHandler(battleService *service.BattleService) *ParticipantHandler {
-	return &ParticipantHandler{BattleService: battleService}
+func NewParticipantHandler(battleService *service.BattleService, gateway clients.GatewayClient) *ParticipantHandler {
+	return &ParticipantHandler{
+		BattleService: battleService,
+		gateway:       gateway,
+	}
 }
 
 func (h *ParticipantHandler) GetParticipants(w http.ResponseWriter, r *http.Request) {
-	userID := getUserIDFromRequest(r)
+	userID, err := h.gateway.GetUserIDFromSession(r)
 	id := strings.TrimPrefix(r.URL.Path, "/api/v1/scenes/")
 	id = strings.TrimSuffix(id, "/participants")
 	sceneID, err := uuid.Parse(id)
@@ -29,7 +34,7 @@ func (h *ParticipantHandler) GetParticipants(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	participants, err := h.BattleService.GetParticipants(context.Background(), sceneID, uuid.MustParse(userID))
+	participants, err := h.BattleService.GetParticipants(context.Background(), sceneID, userID)
 	if err != nil {
 		writeError(w, http.StatusNotFound, err.Error())
 		return
@@ -38,7 +43,7 @@ func (h *ParticipantHandler) GetParticipants(w http.ResponseWriter, r *http.Requ
 }
 
 func (h *ParticipantHandler) UpdateParticipantHP(w http.ResponseWriter, r *http.Request) {
-	userID := getUserIDFromRequest(r)
+	userID, err := h.gateway.GetUserIDFromSession(r)
 	id := strings.TrimPrefix(r.URL.Path, "/api/v1/participants/")
 	id = strings.TrimSuffix(id, "/hp")
 	participantID, err := uuid.Parse(id)
@@ -52,7 +57,7 @@ func (h *ParticipantHandler) UpdateParticipantHP(w http.ResponseWriter, r *http.
 		return
 	}
 
-	if err := h.BattleService.UpdateParticipantHP(context.Background(), participantID, req.HP, uuid.MustParse(userID)); err != nil {
+	if err := h.BattleService.UpdateParticipantHP(context.Background(), participantID, req.HP, userID); err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}

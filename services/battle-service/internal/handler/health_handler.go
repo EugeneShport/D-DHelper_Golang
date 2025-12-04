@@ -22,16 +22,15 @@ func NewHandler(db *sql.DB, rdb *redis.Client) *Handler {
 }
 
 func (h *Handler) Health(w http.ResponseWriter, r *http.Request) {
-	// переделать , структурная ошибка , перенести обращение в storage!!!
 	if err := h.DB.Ping(); err != nil {
 		log.Printf("Postgres unhealthy: %v", err)
-		http.Error(w, "Postgres unhealthy", http.StatusInternalServerError)
+		writeError(w, http.StatusInternalServerError, "Postgres unhealthy")
 		return
 	}
 
 	if err := h.RDB.Ping(context.Background()).Err(); err != nil {
 		log.Printf("Redis unhealthy: %v", err)
-		http.Error(w, "Redis unhealthy", http.StatusInternalServerError)
+		writeError(w, http.StatusInternalServerError, "Redis unhealthy")
 		return
 	}
 

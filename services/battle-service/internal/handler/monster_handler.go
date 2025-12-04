@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"battle-service/internal/clients"
 	"battle-service/internal/service"
 	"context"
 	"net/http"
@@ -8,10 +9,14 @@ import (
 
 type MonsterHandler struct {
 	BattleService *service.BattleService
+	gateway       clients.GatewayClient
 }
 
-func NewMonsterHandler(battleService *service.BattleService) *MonsterHandler {
-	return &MonsterHandler{BattleService: battleService}
+func NewMonsterHandler(battleService *service.BattleService, gateway clients.GatewayClient) *MonsterHandler {
+	return &MonsterHandler{
+		BattleService: battleService,
+		gateway:       gateway,
+	}
 }
 
 func (h *MonsterHandler) GetMonsters(w http.ResponseWriter, r *http.Request) {

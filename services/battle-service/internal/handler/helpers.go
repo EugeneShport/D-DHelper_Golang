@@ -18,8 +18,8 @@ func writeError(w http.ResponseWriter, status int, msg string) {
 func getUserIDFromRequest(r *http.Request) string {
 	cookie, err := r.Cookie("session_id")
 	if err != nil || cookie.Value == "" {
-		return "00000000-0000-0000-0000-000000000001" // fallback
+		return ""
 	}
 
-	return "00000000-0000-0000-0000-000000000001"
+	return cookie.Value
 }

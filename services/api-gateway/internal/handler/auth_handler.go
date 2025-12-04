@@ -21,7 +21,7 @@ func NewAuthHandler(us *service.UserService, as *service.AuthService) *AuthHandl
 // POST /register
 func (h *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 
@@ -32,36 +32,34 @@ func (h *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "invalid JSON", http.StatusBadRequest)
+		writeError(w, http.StatusBadRequest, "invalid JSON")
 		return
 	}
 
 	if req.Username == "" || req.Password == "" || req.Email == "" {
-		http.Error(w, "username, password, email required", http.StatusBadRequest)
+		writeError(w, http.StatusBadRequest, "username, password, email required")
 		return
 	}
 
 	user, err := h.UserService.RegisterUser(r.Context(), req.Username, req.Password, req.Email)
 	if err != nil {
-		http.Error(w, "cannot create user", http.StatusInternalServerError)
+		writeError(w, http.StatusInternalServerError, "cannot create user")
 		return
 	}
 
 	user.Password = ""
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusCreated)
-	json.NewEncoder(w).Encode(user)
+	writeJSON(w, http.StatusCreated, user)
 }
 
 // POST /login
 func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 
 	if err := r.ParseForm(); err != nil {
-		http.Error(w, "cannot parse form", http.StatusBadRequest)
+		writeError(w, http.StatusBadRequest, "cannot parse form")
 		return
 	}
 
@@ -71,18 +69,18 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "invalid JSON", http.StatusBadRequest)
+		writeError(w, http.StatusBadRequest, "cannot parse JSON")
 		return
 	}
 
 	if req.Username == "" || req.Password == "" {
-		http.Error(w, "username or password required", http.StatusBadRequest)
+		writeError(w, http.StatusBadRequest, "username and password required")
 		return
 	}
 
 	userID, err := h.UserService.Authenticate(r.Context(), req.Username, req.Password)
 	if err != nil {
-		http.Error(w, "invalid credentials", http.StatusUnauthorized)
+		writeError(w, http.StatusUnauthorized, "invalid credentials")
 		return
 	}
 
@@ -94,20 +92,33 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 		r.UserAgent(),
 	)
 	if err != nil {
-		http.Error(w, "cannot create session", http.StatusInternalServerError)
+		writeError(w, http.StatusInternalServerError, "cannot create session")
 		return
 	}
 
 	http.SetCookie(w, cookie)
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusOK)
-	json.NewEncoder(w).Encode(map[string]string{"message": "login success"})
+	writeJSON(w, http.StatusOK, map[string]string{"message": "login success"})
 }
 
 // GET /logout
 func (h *AuthHandler) Logout(w http.ResponseWriter, r *http.Request) {
 	h.AuthService.DeleteSession(r.Context(), w, r)
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusOK)
-	json.NewEncoder(w).Encode(map[string]string{"message": "logged out"})
+	writeJSON(w, http.StatusOK, map[string]string{"message": "logout success"})
+}
+
+func (h *AuthHandler) ValidateSession(w http.ResponseWriter, r *http.Request) {
+	cookie, err := r.Cookie("session_id")
+	if err != nil || cookie.Value == "" {
+		writeError(w, http.StatusUnauthorized, "no session")
+		return
+	}
+
+	userID, err := h.AuthService.GetUserIDBySession(r.Context(), cookie.Value)
+	if err != nil {
+		writeError(w, http.StatusUnauthorized, "invalid session")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{
+		"userId": userID.String(),
+	})
 }

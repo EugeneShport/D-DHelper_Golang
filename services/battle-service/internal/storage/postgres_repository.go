@@ -104,7 +104,7 @@ func (r *PostgresRepository) DeleteScene(ctx context.Context, id uuid.UUID) erro
 	return err
 }
 
-func (r *PostgresRepository) GetAllScenes(ctx context.Context) ([]*models.Scene, error) {
+func (r *PostgresRepository) GetAllScenes(ctx context.Context, userID uuid.UUID) ([]*models.Scene, error) {
 	query := `
 		SELECT id,name,description,status,current_turn_index,round_number,
 		       player_count,expirience,access_status,created_by,created_at,updated_at

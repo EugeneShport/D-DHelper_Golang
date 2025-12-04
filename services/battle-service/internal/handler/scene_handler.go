@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"battle-service/internal/clients"
 	"battle-service/internal/dto"
 	"battle-service/internal/service"
 	"context"
@@ -13,14 +14,18 @@ import (
 
 type SceneHandler struct {
 	BattleService *service.BattleService
+	gateway       clients.GatewayClient
 }
 
-func NewSceneHandler(battleService *service.BattleService) *SceneHandler {
-	return &SceneHandler{BattleService: battleService}
+func NewSceneHandler(battleService *service.BattleService, gateway clients.GatewayClient) *SceneHandler {
+	return &SceneHandler{
+		BattleService: battleService,
+		gateway:       gateway,
+	}
 }
 
 func (h *SceneHandler) GetScenes(w http.ResponseWriter, r *http.Request) {
-	userID := getUserIDFromRequest(r)
+	userID, err := h.gateway.GetUserIDFromSession(r)
 	scenes, err := h.BattleService.GetAllScenes(context.Background(), userID)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
@@ -45,13 +50,13 @@ func (h *SceneHandler) GetScene(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *SceneHandler) CreateScene(w http.ResponseWriter, r *http.Request) {
-	userID := getUserIDFromRequest(r)
+	userID, err := h.gateway.GetUserIDFromSession(r)
 	var req dto.SceneCreateDTO
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeError(w, http.StatusBadRequest, "Invalid request body")
 		return
 	}
-	scene, err := h.BattleService.CreateScene(context.Background(), &req, uuid.MustParse(userID))
+	scene, err := h.BattleService.CreateScene(context.Background(), &req, userID)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
@@ -60,7 +65,7 @@ func (h *SceneHandler) CreateScene(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *SceneHandler) UpdateScene(w http.ResponseWriter, r *http.Request) {
-	userID := getUserIDFromRequest(r)
+	userID, err := h.gateway.GetUserIDFromSession(r)
 	id := strings.TrimPrefix(r.URL.Path, "/api/v1/scenes/")
 	sceneID, err := uuid.Parse(id)
 	if err != nil {
@@ -72,7 +77,7 @@ func (h *SceneHandler) UpdateScene(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "Invalid request body")
 		return
 	}
-	if err := h.BattleService.UpdateScene(context.Background(), sceneID, &req, uuid.MustParse(userID)); err != nil {
+	if err := h.BattleService.UpdateScene(context.Background(), sceneID, &req, userID); err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
@@ -80,14 +85,14 @@ func (h *SceneHandler) UpdateScene(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *SceneHandler) DeleteScene(w http.ResponseWriter, r *http.Request) {
-	userID := getUserIDFromRequest(r)
+	userID, err := h.gateway.GetUserIDFromSession(r)
 	id := strings.TrimPrefix(r.URL.Path, "/api/v1/scenes/")
 	sceneID, err := uuid.Parse(id)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, "Invalid scene ID")
 		return
 	}
-	if err := h.BattleService.DeleteScene(context.Background(), sceneID, uuid.MustParse(userID)); err != nil {
+	if err := h.BattleService.DeleteScene(context.Background(), sceneID, userID); err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}

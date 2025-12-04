@@ -68,6 +68,7 @@ func main() {
 	// Защищенные эндпоинты
 	mux.Handle("/v1/users", middleware.AuthMiddleware(authService)(http.HandlerFunc(userHandler.ServeUsers)))
 	mux.Handle("/v1/logout", middleware.AuthMiddleware(authService)(http.HandlerFunc(authHandler.Logout)))
+	mux.Handle("/v1/auth/validate", middleware.AuthMiddleware(authService)(http.HandlerFunc(authHandler.ValidateSession)))
 
 	mux.Handle("/v1/monsters", middleware.AuthMiddleware(authService)(http.HandlerFunc(monstersHandler.Handle)))
 	mux.Handle("/v1/monsters/", middleware.AuthMiddleware(authService)(http.HandlerFunc(monstersHandler.Handle)))

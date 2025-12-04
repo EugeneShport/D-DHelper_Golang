@@ -50,7 +50,7 @@ func (c *APIGatewayClient) GetUserIDFromSession(r *http.Request) (uuid.UUID, err
 	}
 
 	u := *c.baseURL
-	u.Path = path.Join(u.Path, "/v1/auth/session/validate")
+	u.Path = path.Join(u.Path, "/v1/auth/validate")
 
 	req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, u.String(), nil)
 	if err != nil {

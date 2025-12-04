@@ -1,6 +1,7 @@
 package main
 
 import (
+	"battle-service/internal/clients"
 	"battle-service/internal/middleware"
 	"context"
 	"errors"
@@ -47,8 +48,22 @@ func main() {
 
 	migration.RunMigrations(db, "/app/migrations")
 
-	svc := service.NewBattleService(db, rdb)
+	gwClient, err := clients.NewAPIGatewayClient("http://api-gateway:8080")
+	if err != nil {
+		log.Fatalf("Gateway client init failed: %v", err)
+	}
+
+	repo := storage.NewPostgresRepository(db)
+	cache := storage.NewRedisCache(rdb)
+
+	bs := service.NewBattleService(repo, cache, gwClient)
 	h := handler.NewHandler(db, rdb)
+
+	battlesHandler := handler.NewBattleHandler(bs, gwClient)
+	monstersHandler := handler.NewMonsterHandler(bs, gwClient)
+	//sceneHandler := handler.NewSceneHandler(bs, gwClient)
+
+	_, _ := battlesHandler, monstersHandler
 
 	// метрика: стандартные метрики Go и процесса
 	reg := prometheus.NewRegistry()
@@ -65,13 +80,38 @@ func main() {
 	)
 	reg.MustRegister(battleCounter)
 
+	// HTTP
 	mux := http.NewServeMux()
 	mux.HandleFunc("/health", h.Health)
 
 	mux.Handle("/metrics", promhttp.HandlerFor(reg, promhttp.HandlerOpts{}))
 
-	mux.HandleFunc("/v1/battles", middleware.WithMetrics("/v1/battles", h.BattlesHandler))
-	mux.HandleFunc("/v1/battles/", middleware.WithMetrics("/v1/battles/:id", h.BattleByIDHandler))
+	/*
+		// роуты битвы
+		mux.HandleFunc("/v1/battles", middleware.WithMetrics("/v1/battles", battlesHandler.))
+		mux.HandleFunc("/v1/scenes", middleware.WithMetrics("/v1/scenes, h.GetScenes).Methods("GET") // GET
+		mux.HandleFunc("/v1/scenes", middleware.WithMetrics("/v1/scenes", h.CreateScene).Methods("POST") // POST
+		mux.HandleFunc("/v1/scenes/{id}", middleware.WithMetrics("/v1/scenes/{id}", h.GetScene).Methods("GET")  // GET
+		mux.HandleFunc("/v1/scenes/{id}", middleware.WithMetrics("/v1/scenes/{id}", h.UpdateScene).Methods("PATCH") // PATCH
+		mux.HandleFunc("/v1/scenes/{id}", middleware.WithMetrics("/v1/scenes/{id}", h.DeleteScene).Methods("DELETE")  // DELETE
+		mux.HandleFunc("/v1/scenes/{id}/participants", middleware.WithMetrics("/v1/scenes/{id}/participants", h.GetParticipants).Methods("GET") // GET
+
+
+		mux.HandleFunc("/v1/scenes/{id}/start", middleware.WithMetrics("/v1/scenes/{id}/start", h.StartBattle).Methods("POST")
+		mux.HandleFunc("/v1/scenes/{id}/battle", middleware.WithMetrics("/v1/scenes/{id}/battle", h.GetBattle).Methods("GET")
+		mux.HandleFunc("/v1/scenes/{id}/next-turn", middleware.WithMetrics("/v1/scenes/{id}/next-turn", h.NextTurn).Methods("POST")
+		mux.HandleFunc("/v1/scenes/{id}/pause", middleware.WithMetrics("/v1/scenes/{id}/pause", h.PauseBattle).Methods("POST")
+		mux.HandleFunc("/v1/scenes/{id}/complete", middleware.WithMetrics("/v1/scenes/{id}/complete", h.EndBattle).Methods("POST")
+		mux.HandleFunc("/v1/participants/{id}/hp", middleware.WithMetrics("/v1/participants/{id}/hp", h.UpdateParticipantHP).Methods("PATCH")
+
+		// роуты монстров
+		// проверить что приходит, может передавать только Имя и id
+		mux.HandleFunc("/v1/monsters", middleware.WithMetrics("/v1/monsters", monstersHandler.GetMonsters))
+		// дописать метод MonsterByID, хз нужно это или нет
+		mux.HandleFunc("/v1/monsters/", middleware.WithMetrics("/v1/monsters/", monstersHandler.SearchMonsters))
+		mux.HandleFunc("/v1/monsters/search", middleware.WithMetrics("/v1/monsters/search" ,monstersHandler.SearchMonsters))
+	*/
+	// роуты сцен
 
 	srv := &http.Server{
 		Addr:         ":" + cfg.HTTPPort,
@@ -80,7 +120,6 @@ func main() {
 		WriteTimeout: 10 * time.Second,
 		IdleTimeout:  60 * time.Second,
 	}
-	_ = svc // заглушка
 
 	go func() {
 		log.Printf("HTTP server running on port %s", cfg.HTTPPort)

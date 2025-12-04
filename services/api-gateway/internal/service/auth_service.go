@@ -10,6 +10,8 @@ import (
 
 	"api-gateway/internal/storage"
 	"api-gateway/pkg/models"
+
+	"github.com/google/uuid"
 )
 
 const sessionCookieName = "session_id"
@@ -98,4 +100,16 @@ func (s *AuthService) GetUserFromRequest(ctx context.Context, r *http.Request) (
 	}
 
 	return session.UserID, true
+}
+
+func (s *AuthService) GetUserIDBySession(ctx context.Context, sessionID string) (uuid.UUID, error) {
+	if sessionID == "" {
+		return uuid.Nil, ErrSessionIdEmpty
+	}
+	userID, err := s.Sessions.GetUserIDBySession(ctx, sessionID)
+	if err != nil {
+		return uuid.Nil, err
+	}
+
+	return userID, nil
 }

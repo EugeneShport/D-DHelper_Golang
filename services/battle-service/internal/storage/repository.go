@@ -14,7 +14,7 @@ type BattleRepository interface {
 	GetScenesByUser(ctx context.Context, userID uuid.UUID) ([]*models.Scene, error)
 	UpdateScene(ctx context.Context, scene *models.Scene) error
 	DeleteScene(ctx context.Context, id uuid.UUID) error
-	GetAllScenes(ctx context.Context, userID uuid.UUID) ([]*models.Scene, error) // для фронтенда
+	GetAllScenes(ctx context.Context, userID uuid.UUID) ([]*models.Scene, error) // Для фронтенда
 
 	CreateParticipant(ctx context.Context, participant *models.SceneParticipant) error
 	GetSceneParticipants(ctx context.Context, sceneID uuid.UUID) ([]*models.SceneParticipant, error)
@@ -32,7 +32,8 @@ type BattleCache interface {
 	DeleteCachedBattleState(ctx context.Context, sceneID uuid.UUID) error
 }
 
-type SheetClient interface {
+// переделать на api gateway
+type GatewayClient interface {
 	GetMonster(ctx context.Context, monsterID uuid.UUID) (*models.MonsterData, error)
 	ValidateMonster(ctx context.Context, monsterID uuid.UUID) (bool, error)
 	GetAllMonsters(ctx context.Context) ([]*models.MonsterData, error)

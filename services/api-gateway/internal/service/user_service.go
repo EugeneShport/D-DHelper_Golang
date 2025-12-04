@@ -13,6 +13,7 @@ import (
 var (
 	ErrUserNotFound    = errors.New("user not found")
 	ErrInvalidPassword = errors.New("invalid password")
+	ErrSessionIdEmpty  = errors.New("session id empty")
 )
 
 type UserService struct {

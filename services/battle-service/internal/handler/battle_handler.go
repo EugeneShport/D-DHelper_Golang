@@ -17,12 +17,19 @@ type BattleHandler struct {
 	gateway       clients.GatewayClient
 }
 
-func NewBattleHandler(battleService *service.BattleService) *BattleHandler {
-	return &BattleHandler{BattleService: battleService}
+func NewBattleHandler(battleService *service.BattleService, gateway clients.GatewayClient) *BattleHandler {
+	return &BattleHandler{
+		BattleService: battleService,
+		gateway:       gateway,
+	}
 }
 
 func (h *BattleHandler) StartBattle(w http.ResponseWriter, r *http.Request) {
-	userID := getUserIDFromRequest(r)
+	userID, err := h.gateway.GetUserIDFromSession(r)
+	if err != nil {
+		writeError(w, http.StatusUnauthorized, "Invalid session")
+		return
+	}
 	id := strings.TrimPrefix(r.URL.Path, "/api/v1/scenes/")
 	id = strings.TrimSuffix(id, "/start")
 	sceneID, err := uuid.Parse(id)
@@ -34,7 +41,7 @@ func (h *BattleHandler) StartBattle(w http.ResponseWriter, r *http.Request) {
 	var req dto.BattleStartDTO
 	_ = json.NewDecoder(r.Body).Decode(&req)
 
-	battleState, err := h.BattleService.StartBattle(context.Background(), sceneID, &req, uuid.MustParse(userID))
+	battleState, err := h.BattleService.StartBattle(context.Background(), sceneID, &req, userID)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
@@ -43,7 +50,7 @@ func (h *BattleHandler) StartBattle(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *BattleHandler) GetBattle(w http.ResponseWriter, r *http.Request) {
-	userID := getUserIDFromRequest(r)
+	userID, err := h.gateway.GetUserIDFromSession(r)
 	id := strings.TrimPrefix(r.URL.Path, "/api/v1/scenes/")
 	id = strings.TrimSuffix(id, "/battle")
 	sceneID, err := uuid.Parse(id)
@@ -52,7 +59,7 @@ func (h *BattleHandler) GetBattle(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	battleState, err := h.BattleService.GetBattleState(context.Background(), sceneID, uuid.MustParse(userID))
+	battleState, err := h.BattleService.GetBattleState(context.Background(), sceneID, userID)
 	if err != nil {
 		writeError(w, http.StatusNotFound, err.Error())
 		return
@@ -61,7 +68,7 @@ func (h *BattleHandler) GetBattle(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *BattleHandler) NextTurn(w http.ResponseWriter, r *http.Request) {
-	userID := getUserIDFromRequest(r)
+	userID, err := h.gateway.GetUserIDFromSession(r)
 	id := strings.TrimPrefix(r.URL.Path, "/api/v1/scenes/")
 	id = strings.TrimSuffix(id, "/next-turn")
 	sceneID, err := uuid.Parse(id)
@@ -70,7 +77,7 @@ func (h *BattleHandler) NextTurn(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	battleState, err := h.BattleService.NextTurn(context.Background(), sceneID, uuid.MustParse(userID))
+	battleState, err := h.BattleService.NextTurn(context.Background(), sceneID, userID)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
@@ -79,7 +86,7 @@ func (h *BattleHandler) NextTurn(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *BattleHandler) PauseBattle(w http.ResponseWriter, r *http.Request) {
-	userID := getUserIDFromRequest(r)
+	userID, err := h.gateway.GetUserIDFromSession(r)
 	id := strings.TrimPrefix(r.URL.Path, "/api/v1/scenes/")
 	id = strings.TrimSuffix(id, "/pause")
 	sceneID, err := uuid.Parse(id)
@@ -88,7 +95,7 @@ func (h *BattleHandler) PauseBattle(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := h.BattleService.PauseBattle(context.Background(), sceneID, uuid.MustParse(userID)); err != nil {
+	if err := h.BattleService.PauseBattle(context.Background(), sceneID, userID); err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
@@ -96,7 +103,7 @@ func (h *BattleHandler) PauseBattle(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *BattleHandler) EndBattle(w http.ResponseWriter, r *http.Request) {
-	userID := getUserIDFromRequest(r)
+	userID, err := h.gateway.GetUserIDFromSession(r)
 	id := strings.TrimPrefix(r.URL.Path, "/api/v1/scenes/")
 	id = strings.TrimSuffix(id, "/complete")
 	sceneID, err := uuid.Parse(id)
@@ -105,7 +112,7 @@ func (h *BattleHandler) EndBattle(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := h.BattleService.EndBattle(context.Background(), sceneID, uuid.MustParse(userID)); err != nil {
+	if err := h.BattleService.EndBattle(context.Background(), sceneID, userID); err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}

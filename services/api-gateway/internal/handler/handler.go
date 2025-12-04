@@ -36,16 +36,15 @@ func (h *RootHandler) Status(w http.ResponseWriter, r *http.Request) {
 		"battle":      checkServiceHealth("http://battle-service:8081/health", 2*time.Second),
 	}
 
+	code := http.StatusOK
 	for _, s := range status {
 		if s != "ok" {
-			w.WriteHeader(http.StatusServiceUnavailable)
+			code = http.StatusServiceUnavailable
 			break
 		}
 	}
-
-	if err := json.NewEncoder(w).Encode(status); err != nil {
-		log.Printf("failed to encode health response: %v", err)
-	}
+	w.WriteHeader(code)
+	_ = json.NewEncoder(w).Encode(status)
 }
 
 func checkServiceHealth(url string, timeout time.Duration) string {
@@ -57,7 +56,9 @@ func checkServiceHealth(url string, timeout time.Duration) string {
 		return "error"
 	}
 
-	client := http.Client{}
+	client := http.Client{
+		Timeout: timeout,
+	}
 	resp, err := client.Do(req)
 	if err != nil {
 		return "error"
