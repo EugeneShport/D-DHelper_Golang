@@ -113,25 +113,10 @@ curl http://localhost/api/v1/monsters
 ```
 
 ## Архитектура  
-
-┌──────────────┐
-│   Nginx +    │
-│  Frontend    │
-└──────┬───────┘
-│
-┌───────▼───────┐
-│  API Gateway  │ ← CORS, Auth, Routing
-└───────┬───────┘
-┌─────────────┴─────────────┐
-▼                           ▼
-┌─────────────────┐         ┌─────────────────┐
-│  Sheet Service  │         │ Battle Service  │
-│ (монстры, листы)│         │ (битвы, инициатива)│
-└───────┬─────────┘         └───────┬─────────┘
-│                           │
-PostgreSQL                   PostgreSQL + Redis
-
-- Полная изоляция БД
+<p align="center">
+  <img src="web/static/image/arch-dnd-helper.png" alt="Схема архитектуры D&D Battle Helper" width="90%">
+</p>
+- Полная изоляция БД<br>
 - Проксирование через gateway () безопасность и единая точка входа)
 
 ## API Документация
