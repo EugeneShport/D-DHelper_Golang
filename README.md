@@ -114,7 +114,7 @@ curl http://localhost/api/v1/monsters
 
 ## Архитектура  
 <p align="center">
-  <img src="web/static/image/arch-dnd-helper.png" alt="Схема архитектуры D&D Battle Helper" width="90%">
+  <img src="web/static/image/arch-dnd-helper.png" alt="Схема архитектуры D&D Battle Helper"  width="40%">
 </p>
 - Полная изоляция БД<br>
 - Проксирование через gateway () безопасность и единая точка входа)
