@@ -5,6 +5,7 @@ package service
 
 import (
 	"context"
+	"fmt"
 
 	"battle-service/internal/dto"
 
@@ -13,7 +14,7 @@ import (
 
 // GetAllMonsters возвращает всех монстров (прокси к sheet)
 func (s *BattleService) GetAllMonsters(ctx context.Context) ([]*dto.MonsterInfoDTO, error) {
-	monsters, err := s.sheetClient.GetAllMonsters(ctx)
+	monsters, err := s.gateway.GetAllMonsters(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -44,9 +45,32 @@ func (s *BattleService) GetAllMonsters(ctx context.Context) ([]*dto.MonsterInfoD
 	return monsterDTOs, nil
 }
 
+// GetMonsterByID возвращает монстра по ID  (прокси к sheet)
+func (s *BattleService) GetMonsterByID(ctx context.Context, monsterID uuid.UUID) (*dto.MonsterInfoDTO, error) {
+	monster, err := s.gateway.GetMonster(ctx, monsterID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to fetch monster from gateway: %w", err)
+	}
+
+	return &dto.MonsterInfoDTO{
+		ID:          monster.ID.String(),
+		Name:        monster.Name,
+		MaxHP:       monster.MaxHP,
+		AC:          monster.AC,
+		Str:         monster.Str,
+		Dex:         monster.Dex,
+		Con:         monster.Con,
+		Int:         monster.Int,
+		Wis:         monster.Wis,
+		Cha:         monster.Cha,
+		Experience:  monster.Experience,
+		Description: monster.Description,
+	}, nil
+}
+
 // SearchMonsters ищет монстров
 func (s *BattleService) SearchMonsters(ctx context.Context, query string) ([]*dto.MonsterInfoDTO, error) {
-	monsters, err := s.sheetClient.SearchMonsters(ctx, query)
+	monsters, err := s.gateway.SearchMonsters(ctx, query)
 	if err != nil {
 		return nil, err
 	}

@@ -4,7 +4,8 @@ import (
 	"battle-service/internal/clients"
 	"battle-service/internal/middleware"
 	"context"
-	"errors"
+	"database/sql"
+	"github.com/redis/go-redis/v9"
 	"log"
 	"net/http"
 	"os"
@@ -17,105 +18,93 @@ import (
 	"battle-service/internal/storage"
 	migration "battle-service/migrations"
 
+	"github.com/gin-gonic/gin"
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/collectors"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 )
 
-func main() {
+func initDependencies(cfg *config.Config) (db *sql.DB, rdb *redis.Client, gwClient clients.GatewayClient) {
+	var err error
 
-	cfg := config.Load()
-
-	db, err := storage.ConnectPostgres(cfg.DatabaseURL)
+	// Postgres
+	db, err = storage.ConnectPostgres(cfg.DatabaseURL)
 	if err != nil {
 		log.Fatalf("failed to connect to postgres: %v", err)
 	}
-	defer func() {
-		if err := db.Close(); err != nil {
-			log.Printf("failed to close db: %v", err)
-		}
-	}()
 
-	rdb, err := storage.ConnectRedis(cfg.RedisAddr, cfg.RedisPassword, cfg.RedisDB)
+	// Redis
+	rdb, err = storage.ConnectRedis(cfg.RedisAddr, cfg.RedisPassword, cfg.RedisDB)
 	if err != nil {
 		log.Fatalf("failed to connect to redis: %v", err)
 	}
-	defer func() {
-		if err := rdb.Close(); err != nil {
-			log.Printf("failed to close redis: %v", err)
-		}
-	}()
 
-	migration.RunMigrations(db, "/app/migrations")
-
-	gwClient, err := clients.NewAPIGatewayClient("http://api-gateway:8080")
+	// API Gateway клиент
+	gwClient, err = clients.NewAPIGatewayClient(cfg.GatewayURL)
 	if err != nil {
 		log.Fatalf("Gateway client init failed: %v", err)
 	}
 
-	repo := storage.NewPostgresRepository(db)
-	cache := storage.NewRedisCache(rdb)
+	return db, rdb, gwClient
+}
 
-	bs := service.NewBattleService(repo, cache, gwClient)
-	h := handler.NewHandler(db, rdb)
+func main() {
 
-	battlesHandler := handler.NewBattleHandler(bs, gwClient)
-	monstersHandler := handler.NewMonsterHandler(bs, gwClient)
-	//sceneHandler := handler.NewSceneHandler(bs, gwClient)
+	cfg := config.Load()
 
-	_, _ := battlesHandler, monstersHandler
+	db, rdb, gwClient := initDependencies(cfg)
+	defer db.Close()
+	defer rdb.Close()
+
+	migration.RunMigrations(db, "/app/migrations")
+
+	bs := service.NewBattleService(
+		storage.NewPostgresRepository(db),
+		storage.NewRedisCache(rdb),
+		gwClient,
+	)
+
+	handlers := &handler.Handlers{
+		Battle:      handler.NewBattleHandler(bs, gwClient),
+		Scene:       handler.NewSceneHandler(bs, gwClient),
+		Participant: handler.NewParticipantHandler(bs, gwClient),
+		Monster:     handler.NewMonsterHandler(bs, gwClient),
+		Health:      handler.NewHealthHandler(db, rdb),
+	}
+
+	r := gin.New()
+	r.Use(gin.Recovery())
+	//r.Use(middleware.GinLogger())
+	r.Use(middleware.GinPrometheus())
 
 	// метрика: стандартные метрики Go и процесса
+	// Prometheus метрики
 	reg := prometheus.NewRegistry()
-	reg.MustRegister(collectors.NewGoCollector())
-	reg.MustRegister(collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}))
-	reg.MustRegister(middleware.HTTPRequests, middleware.HTTPDuration)
-
-	// метрика: количество созданных боев
-	battleCounter := prometheus.NewCounter(
-		prometheus.CounterOpts{
-			Name: "battleservice_battles_created_total",
-			Help: "Total number of battles created",
-		},
+	reg.MustRegister(
+		collectors.NewGoCollector(),
+		collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}),
+		middleware.HTTPRequests,
+		middleware.HTTPDuration,
 	)
-	reg.MustRegister(battleCounter)
+	r.GET("/metrics", gin.WrapH(promhttp.HandlerFor(reg, promhttp.HandlerOpts{})))
 
-	// HTTP
-	mux := http.NewServeMux()
-	mux.HandleFunc("/health", h.Health)
+	// Health
+	r.GET("/health", handlers.Health.Health)
 
-	mux.Handle("/metrics", promhttp.HandlerFor(reg, promhttp.HandlerOpts{}))
+	// API
+	api := r.Group("/v1")
+	{
+		// Авторизация на всё API
+		auth := api.Group("")
+		auth.Use(middleware.GinAuth(gwClient))
 
-	/*
-		// роуты битвы
-		mux.HandleFunc("/v1/battles", middleware.WithMetrics("/v1/battles", battlesHandler.))
-		mux.HandleFunc("/v1/scenes", middleware.WithMetrics("/v1/scenes, h.GetScenes).Methods("GET") // GET
-		mux.HandleFunc("/v1/scenes", middleware.WithMetrics("/v1/scenes", h.CreateScene).Methods("POST") // POST
-		mux.HandleFunc("/v1/scenes/{id}", middleware.WithMetrics("/v1/scenes/{id}", h.GetScene).Methods("GET")  // GET
-		mux.HandleFunc("/v1/scenes/{id}", middleware.WithMetrics("/v1/scenes/{id}", h.UpdateScene).Methods("PATCH") // PATCH
-		mux.HandleFunc("/v1/scenes/{id}", middleware.WithMetrics("/v1/scenes/{id}", h.DeleteScene).Methods("DELETE")  // DELETE
-		mux.HandleFunc("/v1/scenes/{id}/participants", middleware.WithMetrics("/v1/scenes/{id}/participants", h.GetParticipants).Methods("GET") // GET
-
-
-		mux.HandleFunc("/v1/scenes/{id}/start", middleware.WithMetrics("/v1/scenes/{id}/start", h.StartBattle).Methods("POST")
-		mux.HandleFunc("/v1/scenes/{id}/battle", middleware.WithMetrics("/v1/scenes/{id}/battle", h.GetBattle).Methods("GET")
-		mux.HandleFunc("/v1/scenes/{id}/next-turn", middleware.WithMetrics("/v1/scenes/{id}/next-turn", h.NextTurn).Methods("POST")
-		mux.HandleFunc("/v1/scenes/{id}/pause", middleware.WithMetrics("/v1/scenes/{id}/pause", h.PauseBattle).Methods("POST")
-		mux.HandleFunc("/v1/scenes/{id}/complete", middleware.WithMetrics("/v1/scenes/{id}/complete", h.EndBattle).Methods("POST")
-		mux.HandleFunc("/v1/participants/{id}/hp", middleware.WithMetrics("/v1/participants/{id}/hp", h.UpdateParticipantHP).Methods("PATCH")
-
-		// роуты монстров
-		// проверить что приходит, может передавать только Имя и id
-		mux.HandleFunc("/v1/monsters", middleware.WithMetrics("/v1/monsters", monstersHandler.GetMonsters))
-		// дописать метод MonsterByID, хз нужно это или нет
-		mux.HandleFunc("/v1/monsters/", middleware.WithMetrics("/v1/monsters/", monstersHandler.SearchMonsters))
-		mux.HandleFunc("/v1/monsters/search", middleware.WithMetrics("/v1/monsters/search" ,monstersHandler.SearchMonsters))
-	*/
-	// роуты сцен
+		// роуты
+		handler.SetupRoutes(auth, handlers)
+	}
 
 	srv := &http.Server{
 		Addr:         ":" + cfg.HTTPPort,
-		Handler:      mux,
+		Handler:      r,
 		ReadTimeout:  5 * time.Second,
 		WriteTimeout: 10 * time.Second,
 		IdleTimeout:  60 * time.Second,
@@ -123,8 +112,8 @@ func main() {
 
 	go func() {
 		log.Printf("HTTP server running on port %s", cfg.HTTPPort)
-		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
-			log.Fatalf("server error: %v", err)
+		if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
+			log.Fatalf("listen: %v", err)
 		}
 	}()
 

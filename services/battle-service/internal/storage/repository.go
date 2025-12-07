@@ -31,11 +31,3 @@ type BattleCache interface {
 	GetCachedBattleState(ctx context.Context, sceneID uuid.UUID) (*models.BattleState, error)
 	DeleteCachedBattleState(ctx context.Context, sceneID uuid.UUID) error
 }
-
-// переделать на api gateway
-type GatewayClient interface {
-	GetMonster(ctx context.Context, monsterID uuid.UUID) (*models.MonsterData, error)
-	ValidateMonster(ctx context.Context, monsterID uuid.UUID) (bool, error)
-	GetAllMonsters(ctx context.Context) ([]*models.MonsterData, error)
-	SearchMonsters(ctx context.Context, query string) ([]*models.MonsterData, error)
-}

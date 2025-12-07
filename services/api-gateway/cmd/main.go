@@ -1,13 +1,12 @@
 package main
 
 import (
-	"api-gateway/internal/client"
 	"api-gateway/internal/config"
 	"api-gateway/internal/handler"
-	"api-gateway/internal/middleware"
 	"api-gateway/internal/service"
 	"api-gateway/internal/storage"
 	migration "api-gateway/migrations"
+	"github.com/gin-gonic/gin"
 
 	"context"
 	"errors"
@@ -16,8 +15,6 @@ import (
 	"os"
 	"os/signal"
 	"time"
-
-	"github.com/prometheus/client_golang/prometheus/promhttp"
 )
 
 func main() {
@@ -38,50 +35,23 @@ func main() {
 	}(dbService)
 
 	migration.RunMigrations(dbService.DB, "/app/migrations")
-	log.Println("PostgreSQL connected")
 
-	// Services
-	sheetClient := client.NewSheetClient("http://sheet-service:8082")
-	monstersService := service.NewMonstersService(sheetClient)
-
+	// Сервисы
 	userStorage := storage.NewUserStorage(dbService.DB)
 	userService := service.NewUserService(userStorage)
 	sessionStorage := storage.NewSessionStorage(dbService.DB)
 	authService := service.NewAuthService(sessionStorage)
 
-	// Handlers
-	rootHandler := handler.NewHandler()
-	userHandler := handler.NewUserHandler(userService)
-	authHandler := handler.NewAuthHandler(userService, authService)
-	monstersHandler := handler.NewMonstersHandler(monstersService)
+	// Хендлеры
+	h := handler.NewHandlers(userService, authService)
 
-	mux := http.NewServeMux()
+	r := gin.New()
 
-	// Публичные эндпоинты
-	mux.HandleFunc("/health", rootHandler.Health)
-	mux.HandleFunc("/status", rootHandler.Status) // Статус всех сервисов для фронтенда
-	mux.Handle("/metrics", promhttp.Handler())    // метрики prometheus
-
-	mux.HandleFunc("/v1/register", authHandler.Register)
-	mux.HandleFunc("/v1/login", authHandler.Login)
-
-	// Защищенные эндпоинты
-	mux.Handle("/v1/users", middleware.AuthMiddleware(authService)(http.HandlerFunc(userHandler.ServeUsers)))
-	mux.Handle("/v1/logout", middleware.AuthMiddleware(authService)(http.HandlerFunc(authHandler.Logout)))
-	mux.Handle("/v1/auth/validate", middleware.AuthMiddleware(authService)(http.HandlerFunc(authHandler.ValidateSession)))
-
-	mux.Handle("/v1/monsters", middleware.AuthMiddleware(authService)(http.HandlerFunc(monstersHandler.Handle)))
-	mux.Handle("/v1/monsters/", middleware.AuthMiddleware(authService)(http.HandlerFunc(monstersHandler.Handle)))
-
-	handlerChain := middleware.CORS(
-		middleware.Logging(
-			middleware.Recovery(mux),
-		),
-	)
+	handler.SetupRoutes(r, h, cfg, authService)
 
 	srv := &http.Server{
 		Addr:         ":" + cfg.HTTPPort,
-		Handler:      handlerChain,
+		Handler:      r,
 		ReadTimeout:  5 * time.Second,
 		WriteTimeout: 10 * time.Second,
 		IdleTimeout:  60 * time.Second,

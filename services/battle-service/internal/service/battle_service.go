@@ -1,6 +1,7 @@
 package service
 
 import (
+	"battle-service/internal/clients"
 	"battle-service/internal/dto"
 	"battle-service/internal/storage"
 	"battle-service/pkg/models"
@@ -17,21 +18,21 @@ import (
 
 // BattleService основной сервис
 type BattleService struct {
-	repo        storage.BattleRepository
-	cache       storage.BattleCache
-	sheetClient storage.GatewayClient
+	repo    storage.BattleRepository
+	cache   storage.BattleCache
+	gateway clients.GatewayClient
 }
 
 // NewBattleService конструктор
 func NewBattleService(
 	repo storage.BattleRepository,
 	cache storage.BattleCache,
-	gatewayClient storage.GatewayClient,
+	gateway clients.GatewayClient,
 ) *BattleService {
 	return &BattleService{
-		repo:        repo,
-		cache:       cache,
-		sheetClient: gatewayClient,
+		repo:    repo,
+		cache:   cache,
+		gateway: gateway,
 	}
 }
 

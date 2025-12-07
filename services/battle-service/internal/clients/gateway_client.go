@@ -12,12 +12,15 @@ import (
 	"time"
 
 	"battle-service/pkg/models"
-
 	"github.com/google/uuid"
 )
 
 type GatewayClient interface {
 	GetUserIDFromSession(r *http.Request) (uuid.UUID, error)
+	GetMonster(ctx context.Context, monsterID uuid.UUID) (*models.MonsterData, error)
+	GetAllMonsters(ctx context.Context) ([]*models.MonsterData, error)
+	SearchMonsters(ctx context.Context, query string) ([]*models.MonsterData, error)
+	ValidateMonster(ctx context.Context, monsterID uuid.UUID) (bool, error)
 }
 
 type APIGatewayClient struct {
@@ -25,7 +28,7 @@ type APIGatewayClient struct {
 	httpClient *http.Client
 }
 
-func NewAPIGatewayClient(base string) (*APIGatewayClient, error) {
+func NewAPIGatewayClient(base string) (GatewayClient, error) {
 	u, err := url.Parse(base)
 	if err != nil {
 		return nil, err
@@ -34,7 +37,7 @@ func NewAPIGatewayClient(base string) (*APIGatewayClient, error) {
 	return &APIGatewayClient{
 		baseURL: u,
 		httpClient: &http.Client{
-			Timeout: 3 * time.Second,
+			Timeout: 5 * time.Second,
 		},
 	}, nil
 }
@@ -56,7 +59,6 @@ func (c *APIGatewayClient) GetUserIDFromSession(r *http.Request) (uuid.UUID, err
 	if err != nil {
 		return uuid.Nil, err
 	}
-
 	req.AddCookie(cookie)
 
 	resp, err := c.httpClient.Do(req)
@@ -99,7 +101,7 @@ type monsterResponse struct {
 
 func (c *APIGatewayClient) GetMonster(ctx context.Context, monsterID uuid.UUID) (*models.MonsterData, error) {
 	u := *c.baseURL
-	u.Path = path.Join(u.Path, "/api/v1/monsters/", monsterID.String())
+	u.Path = path.Join(u.Path, "/v1/monsters/", monsterID.String())
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
 	if err != nil {
@@ -126,7 +128,6 @@ func (c *APIGatewayClient) GetMonster(ctx context.Context, monsterID uuid.UUID) 
 	}
 
 	parsedID, _ := uuid.Parse(m.ID)
-
 	return &models.MonsterData{
 		ID:          parsedID,
 		Name:        m.Name,
@@ -145,7 +146,7 @@ func (c *APIGatewayClient) GetMonster(ctx context.Context, monsterID uuid.UUID) 
 
 func (c *APIGatewayClient) GetAllMonsters(ctx context.Context) ([]*models.MonsterData, error) {
 	u := *c.baseURL
-	u.Path = path.Join(u.Path, "/api/v1/monsters")
+	u.Path = path.Join(u.Path, "/v1/monsters")
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
 	if err != nil {
@@ -171,7 +172,6 @@ func (c *APIGatewayClient) GetAllMonsters(ctx context.Context) ([]*models.Monste
 	out := make([]*models.MonsterData, 0, len(list))
 	for _, m := range list {
 		parsedID, _ := uuid.Parse(m.ID)
-
 		out = append(out, &models.MonsterData{
 			ID:          parsedID,
 			Name:        m.Name,
@@ -195,12 +195,10 @@ func (c *APIGatewayClient) SearchMonsters(ctx context.Context, query string) ([]
 	if err != nil {
 		return nil, err
 	}
-
 	q := strings.ToLower(strings.TrimSpace(query))
 	if q == "" {
 		return all, nil
 	}
-
 	var out []*models.MonsterData
 	for _, m := range all {
 		if strings.Contains(strings.ToLower(m.Name), q) {

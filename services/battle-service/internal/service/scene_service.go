@@ -46,7 +46,7 @@ func (s *BattleService) CreateScene(ctx context.Context, req *dto.SceneCreateDTO
 			continue
 		}
 
-		monster, err := s.sheetClient.GetMonster(ctx, monsterID)
+		monster, err := s.gateway.GetMonster(ctx, monsterID)
 		if err != nil {
 			monster = &models.MonsterData{
 				ID:          monsterID,

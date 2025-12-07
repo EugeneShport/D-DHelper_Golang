@@ -1,14 +1,15 @@
+// internal/handler/user_handler.go
 package handler
 
 import (
-	"context"
-	"encoding/json"
 	"net/http"
 	"strconv"
 
 	"api-gateway/internal/service"
+	"github.com/gin-gonic/gin"
 )
 
+// UserHandler — CRUD для пользователей (админка)
 type UserHandler struct {
 	Service *service.UserService
 }
@@ -17,144 +18,127 @@ func NewUserHandler(s *service.UserService) *UserHandler {
 	return &UserHandler{Service: s}
 }
 
-func (h *UserHandler) ServeUsers(w http.ResponseWriter, r *http.Request) {
-	switch r.Method {
-	case http.MethodGet:
-		h.GetUsers(w, r)
-	case http.MethodPost:
-		h.CreateUser(w, r)
-	case http.MethodPut:
-		h.UpdateUser(w, r)
-	case http.MethodDelete:
-		h.DeleteUser(w, r)
-	default:
-		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+// POST /v1/users — создание пользователя (дублирует register, но для админа)
+func (h *UserHandler) CreateUser(c *gin.Context) {
+	var req struct {
+		Username string `json:"username" binding:"required"`
+		Password string `json:"password" binding:"required,min=6"`
+		Email    string `json:"email"    binding:"required,email"`
 	}
+
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid request", "details": err.Error()})
+		return
+	}
+
+	user, err := h.Service.RegisterUser(c.Request.Context(), req.Username, req.Password, req.Email)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to create user"})
+		return
+	}
+
+	user.Password = "" // никогда не возвращаем пароль
+	c.JSON(http.StatusCreated, user)
 }
 
-// POST /v1/users
-func (h *UserHandler) CreateUser(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
-		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+// GET /v1/users
+// Поддерживает:
+//
+//	?id=123                 → один пользователь
+//	?limit=10&offset=0       → пагинация
+func (h *UserHandler) GetUsers(c *gin.Context) {
+	id := c.Query("id")
+	if id != "" {
+		user, err := h.Service.GetUserByID(c.Request.Context(), id)
+		if err != nil {
+			if err == service.ErrUserNotFound {
+				c.JSON(http.StatusNotFound, gin.H{"error": "user not found"})
+				return
+			}
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "internal error"})
+			return
+		}
+		user.Password = ""
+		c.JSON(http.StatusOK, user)
+		return
+	}
+
+	limit := 10
+	if l := c.Query("limit"); l != "" {
+		if n, err := strconv.Atoi(l); err == nil && n > 0 {
+			limit = n
+		}
+	}
+
+	offset := 0
+	if o := c.Query("offset"); o != "" {
+		if n, err := strconv.Atoi(o); err == nil && n >= 0 {
+			offset = n
+		}
+	}
+
+	users, err := h.Service.ListUsers(c.Request.Context(), limit, offset)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to fetch users"})
+		return
+	}
+
+	for i := range users {
+		users[i].Password = ""
+	}
+
+	c.JSON(http.StatusOK, users)
+}
+
+// PUT /v1/users?id=123 — обновление пользователя
+func (h *UserHandler) UpdateUser(c *gin.Context) {
+	id := c.Query("id")
+	if id == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "query parameter 'id' is required"})
 		return
 	}
 
 	var req struct {
-		Username string `json:"username"`
-		Password string `json:"password"`
-		Email    string `json:"email"`
+		Username string `json:"username" binding:"required"`
+		Password string `json:"password,omitempty"`
+		Email    string `json:"email"    binding:"required,email"`
 	}
 
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid JSON")
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid JSON", "details": err.Error()})
 		return
 	}
 
-	user, err := h.Service.RegisterUser(context.Background(), req.Username, req.Password, req.Email)
+	user, err := h.Service.UpdateUser(c.Request.Context(), id, req.Username, req.Password, req.Email)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, "failed to register user")
+		if err == service.ErrUserNotFound {
+			c.JSON(http.StatusNotFound, gin.H{"error": "user not found"})
+			return
+		}
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to update user"})
 		return
 	}
 
 	user.Password = ""
-	writeJSON(w, http.StatusOK, user)
+	c.JSON(http.StatusOK, user)
 }
 
-// GET /v1/users?id=<id>&limit=<limit>&offset=<offset>
-func (h *UserHandler) GetUsers(w http.ResponseWriter, r *http.Request) {
-	query := r.URL.Query()
-	id := query.Get("id")
-	if id != "" {
-		user, err := h.Service.GetUserByID(r.Context(), id)
-		if err != nil {
-			if err == service.ErrUserNotFound {
-				writeError(w, http.StatusNotFound, "user not found")
-				return
-			}
-			writeError(w, http.StatusInternalServerError, "internal error")
-			return
-		}
-		writeJSON(w, http.StatusOK, user)
-		return
-	}
-
-	limit, _ := strconv.Atoi(query.Get("limit"))
-	offset, _ := strconv.Atoi(query.Get("offset"))
-	if limit <= 0 {
-		limit = 10
-	}
-	if offset < 0 {
-		offset = 0
-	}
-
-	users, err := h.Service.ListUsers(r.Context(), limit, offset)
-	if err != nil {
-		writeError(w, http.StatusInternalServerError, "internal error")
-		return
-	}
-
-	writeJSON(w, http.StatusOK, users)
-}
-
-// PUT /v1/users?id=<id>
-func (h *UserHandler) UpdateUser(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPut {
-		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
-		return
-	}
-
-	id := r.URL.Query().Get("id")
+// DELETE /v1/users?id=123
+func (h *UserHandler) DeleteUser(c *gin.Context) {
+	id := c.Query("id")
 	if id == "" {
-		writeError(w, http.StatusBadRequest, "id is required")
+		c.JSON(http.StatusBadRequest, gin.H{"error": "query parameter 'id' is required"})
 		return
 	}
 
-	var req struct {
-		Username string `json:"username"`
-		Password string `json:"password,omitempty"`
-		Email    string `json:"email"`
-	}
-
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid JSON")
-		return
-	}
-
-	user, err := h.Service.UpdateUser(r.Context(), id, req.Username, req.Password, req.Email)
-	if err != nil {
+	if err := h.Service.DeleteUser(c.Request.Context(), id); err != nil {
 		if err == service.ErrUserNotFound {
-			writeError(w, http.StatusNotFound, "user not found")
+			c.JSON(http.StatusNotFound, gin.H{"error": "user not found"})
 			return
 		}
-		writeError(w, http.StatusInternalServerError, "internal error")
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to delete user"})
 		return
 	}
 
-	writeJSON(w, http.StatusOK, user)
-}
-
-// DELETE /v1/users?id=<id>
-func (h *UserHandler) DeleteUser(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodDelete {
-		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
-		return
-	}
-
-	id := r.URL.Query().Get("id")
-	if id == "" {
-		writeError(w, http.StatusBadRequest, "id required")
-		return
-	}
-
-	err := h.Service.DeleteUser(r.Context(), id)
-	if err != nil {
-		if err == service.ErrUserNotFound {
-			writeError(w, http.StatusNotFound, "user not found")
-			return
-		}
-		writeError(w, http.StatusInternalServerError, "internal error")
-		return
-	}
-
-	writeJSON(w, http.StatusNoContent, nil)
+	c.Status(http.StatusNoContent)
 }

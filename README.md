@@ -1,5 +1,9 @@
 # D&D Battle helper 
-
+![Go](https://img.shields.io/badge/Go-1.25.3-00ADD8?logo=go&logoColor=white)
+![Gin](https://img.shields.io/badge/Gin-v1.11+-00ADD8)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-18.1-336791?logo=postgresql)
+![Redis](https://img.shields.io/badge/Redis-8.4-DC382D?logo=redis)
+![Docker](https://img.shields.io/badge/Docker-Ready-2496ED?logo=docker)
 <p align="center">
   <img src="web/static/image/dnd-logo.jpg" width="95%"  alt="dnd-logo"/>
 </p>
@@ -70,14 +74,7 @@ curl http://localhost/api/metrics
 - **Фронтенд**: http://localhost
 - **Редактор монстров**: http://localhost/pages/sheet-edit.html
 
-## Тестирование
 
-Тест sheet 
-```bash
-go test ./services/sheet-service/... -v
-```
-
-Пока только один сервис, но остальное планируется
 
 # Микросервисы
 
@@ -115,11 +112,49 @@ curl -X POST http://localhost/api/v1/monsters \
 curl http://localhost/api/v1/monsters
 ```
 
+## Архитектура  
 
+┌──────────────┐
+│   Nginx +    │
+│  Frontend    │
+└──────┬───────┘
+│
+┌───────▼───────┐
+│  API Gateway  │ ← CORS, Auth, Routing
+└───────┬───────┘
+┌─────────────┴─────────────┐
+▼                           ▼
+┌─────────────────┐         ┌─────────────────┐
+│  Sheet Service  │         │ Battle Service  │
+│ (монстры, листы)│         │ (битвы, инициатива)│
+└───────┬─────────┘         └───────┬─────────┘
+│                           │
+PostgreSQL                   PostgreSQL + Redis
+
+- Полная изоляция БД
+- Проксирование через gateway () безопасность и единая точка входа)
+
+## API Документация
+Сваггер будет доступен по адресу: http://localhost/api/swagger/index.html (в планах)
+
+## Мониторинг
+- Prometheus: http://localhost/api/metrics
+- Grafana Dashboard (в разработке)
+
+## Тестирование
+
+Тест sheet
+```bash
+go test ./services/sheet-service/... -v
+```
+
+Пока только один сервис, но остальное планируется
 ## Стек технологий
 - Go 1.25.3 (каждый сервис)<br>
+- GIN<br>
 - PostgreSQL 18.1, Redis 8.4<br>
 - Docker, Docker Compose<br>
+- Prometheus<br>
 - Nginx<br>
 - REST API<br>
 

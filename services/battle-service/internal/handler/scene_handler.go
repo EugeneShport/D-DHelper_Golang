@@ -5,9 +5,8 @@ import (
 	"battle-service/internal/dto"
 	"battle-service/internal/service"
 	"context"
-	"encoding/json"
+	"github.com/gin-gonic/gin"
 	"net/http"
-	"strings"
 
 	"github.com/google/uuid"
 )
@@ -24,77 +23,90 @@ func NewSceneHandler(battleService *service.BattleService, gateway clients.Gatew
 	}
 }
 
-func (h *SceneHandler) GetScenes(w http.ResponseWriter, r *http.Request) {
-	userID, err := h.gateway.GetUserIDFromSession(r)
-	scenes, err := h.BattleService.GetAllScenes(context.Background(), userID)
+func (h *SceneHandler) GetScenes(c *gin.Context) {
+	userID, err := uuid.Parse(c.GetString("user_id"))
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid user ID"})
 		return
 	}
-	writeJSON(w, http.StatusOK, scenes)
+	scenes, err := h.BattleService.GetAllScenes(context.Background(), userID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Server error"})
+		return
+	}
+	c.JSON(http.StatusOK, scenes)
 }
 
-func (h *SceneHandler) GetScene(w http.ResponseWriter, r *http.Request) {
-	id := strings.TrimPrefix(r.URL.Path, "/api/v1/scenes/")
-	sceneID, err := uuid.Parse(id)
+func (h *SceneHandler) GetScene(c *gin.Context) {
+	sceneID, err := uuid.Parse(c.Param("id"))
 	if err != nil {
-		writeError(w, http.StatusBadRequest, "Invalid scene ID")
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid scene ID"})
 		return
 	}
 	scene, err := h.BattleService.GetScene(context.Background(), sceneID)
 	if err != nil {
-		writeError(w, http.StatusNotFound, "Scene not found")
+		c.JSON(http.StatusNotFound, gin.H{"error": "Scene not found"})
 		return
 	}
-	writeJSON(w, http.StatusOK, scene)
+	c.JSON(http.StatusOK, scene)
 }
 
-func (h *SceneHandler) CreateScene(w http.ResponseWriter, r *http.Request) {
-	userID, err := h.gateway.GetUserIDFromSession(r)
+func (h *SceneHandler) CreateScene(c *gin.Context) {
+	userID, err := uuid.Parse(c.GetString("user_id"))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid user ID"})
+		return
+	}
 	var req dto.SceneCreateDTO
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "Invalid request body")
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid request body"})
 		return
 	}
 	scene, err := h.BattleService.CreateScene(context.Background(), &req, userID)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Server error"})
 		return
 	}
-	writeJSON(w, http.StatusCreated, scene)
+	c.JSON(http.StatusCreated, scene)
 }
 
-func (h *SceneHandler) UpdateScene(w http.ResponseWriter, r *http.Request) {
-	userID, err := h.gateway.GetUserIDFromSession(r)
-	id := strings.TrimPrefix(r.URL.Path, "/api/v1/scenes/")
-	sceneID, err := uuid.Parse(id)
+func (h *SceneHandler) UpdateScene(c *gin.Context) {
+	userID, err := uuid.Parse(c.GetString("user_id"))
 	if err != nil {
-		writeError(w, http.StatusBadRequest, "Invalid scene ID")
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid user ID"})
+		return
+	}
+	sceneID, err := uuid.Parse(c.Param("id"))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid scene ID"})
 		return
 	}
 	var req dto.SceneUpdateDTO
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "Invalid request body")
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid request body"})
 		return
 	}
 	if err := h.BattleService.UpdateScene(context.Background(), sceneID, &req, userID); err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Server error"})
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]string{"message": "Scene updated"})
+	c.JSON(http.StatusOK, gin.H{"message": "Scene updated"})
 }
 
-func (h *SceneHandler) DeleteScene(w http.ResponseWriter, r *http.Request) {
-	userID, err := h.gateway.GetUserIDFromSession(r)
-	id := strings.TrimPrefix(r.URL.Path, "/api/v1/scenes/")
-	sceneID, err := uuid.Parse(id)
+func (h *SceneHandler) DeleteScene(c *gin.Context) {
+	userID, err := uuid.Parse(c.GetString("user_id"))
 	if err != nil {
-		writeError(w, http.StatusBadRequest, "Invalid scene ID")
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid user ID"})
+		return
+	}
+	sceneID, err := uuid.Parse(c.Param("id"))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid scene ID"})
 		return
 	}
 	if err := h.BattleService.DeleteScene(context.Background(), sceneID, userID); err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Server error"})
 		return
 	}
-	w.WriteHeader(http.StatusNoContent)
+	c.Status(http.StatusNoContent)
 }

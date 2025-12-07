@@ -1,9 +1,11 @@
+// internal/handler/auth_handler.go
 package handler
 
 import (
-	"api-gateway/internal/service"
-	"encoding/json"
 	"net/http"
+
+	"api-gateway/internal/service"
+	"github.com/gin-gonic/gin"
 )
 
 type AuthHandler struct {
@@ -18,107 +20,79 @@ func NewAuthHandler(us *service.UserService, as *service.AuthService) *AuthHandl
 	}
 }
 
-// POST /register
-func (h *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
-		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
-		return
-	}
-
+// POST /v1/register
+func (h *AuthHandler) Register(c *gin.Context) {
 	var req struct {
-		Username string `json:"username"`
-		Password string `json:"password"`
-		Email    string `json:"email"`
+		Username string `json:"username" binding:"required"`
+		Password string `json:"password" binding:"required,min=6"`
+		Email    string `json:"email"    binding:"required,email"`
 	}
 
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid JSON")
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid request", "details": err.Error()})
 		return
 	}
 
-	if req.Username == "" || req.Password == "" || req.Email == "" {
-		writeError(w, http.StatusBadRequest, "username, password, email required")
-		return
-	}
-
-	user, err := h.UserService.RegisterUser(r.Context(), req.Username, req.Password, req.Email)
+	user, err := h.UserService.RegisterUser(c.Request.Context(), req.Username, req.Password, req.Email)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, "cannot create user")
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "cannot create user"})
 		return
 	}
 
 	user.Password = ""
-	writeJSON(w, http.StatusCreated, user)
+
+	c.JSON(http.StatusCreated, user)
 }
 
-// POST /login
-func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
-		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
-		return
-	}
-
-	if err := r.ParseForm(); err != nil {
-		writeError(w, http.StatusBadRequest, "cannot parse form")
-		return
-	}
-
+// POST /v1/login
+func (h *AuthHandler) Login(c *gin.Context) {
 	var req struct {
-		Username string `json:"username"`
-		Password string `json:"password"`
+		Username string `json:"username" binding:"required"`
+		Password string `json:"password" binding:"required"`
 	}
 
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "cannot parse JSON")
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid JSON"})
 		return
 	}
 
-	if req.Username == "" || req.Password == "" {
-		writeError(w, http.StatusBadRequest, "username and password required")
-		return
-	}
-
-	userID, err := h.UserService.Authenticate(r.Context(), req.Username, req.Password)
+	userID, err := h.UserService.Authenticate(c.Request.Context(), req.Username, req.Password)
 	if err != nil {
-		writeError(w, http.StatusUnauthorized, "invalid credentials")
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "invalid credentials"})
 		return
 	}
 
-	// Создаём сессию через AuthService
-	cookie, err := h.AuthService.CreateSession(
-		r.Context(),
-		userID,
-		r.RemoteAddr,
-		r.UserAgent(),
-	)
+	cookie, err := h.AuthService.CreateSession(c.Request.Context(), userID, c.ClientIP(), c.Request.UserAgent())
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, "cannot create session")
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "cannot create session"})
 		return
 	}
 
-	http.SetCookie(w, cookie)
-	writeJSON(w, http.StatusOK, map[string]string{"message": "login success"})
+	http.SetCookie(c.Writer, cookie)
+	c.JSON(http.StatusOK, gin.H{"message": "login success"})
 }
 
-// GET /logout
-func (h *AuthHandler) Logout(w http.ResponseWriter, r *http.Request) {
-	h.AuthService.DeleteSession(r.Context(), w, r)
-	writeJSON(w, http.StatusOK, map[string]string{"message": "logout success"})
+// POST /v1/logout
+func (h *AuthHandler) Logout(c *gin.Context) {
+	h.AuthService.DeleteSession(c.Request.Context(), c.Writer, c.Request)
+	c.JSON(http.StatusOK, gin.H{"message": "logout success"})
 }
 
-func (h *AuthHandler) ValidateSession(w http.ResponseWriter, r *http.Request) {
-	cookie, err := r.Cookie("session_id")
-	if err != nil || cookie.Value == "" {
-		writeError(w, http.StatusUnauthorized, "no session")
+// GET /v1/auth/validate
+func (h *AuthHandler) ValidateSession(c *gin.Context) {
+	cookie, err := c.Cookie("session_id")
+	if err != nil || cookie == "" {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "no session"})
 		return
 	}
 
-	userID, err := h.AuthService.GetUserIDBySession(r.Context(), cookie.Value)
+	userID, err := h.AuthService.GetUserIDBySession(c.Request.Context(), cookie)
 	if err != nil {
-		writeError(w, http.StatusUnauthorized, "invalid session")
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "invalid or expired session"})
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]string{
+
+	c.JSON(http.StatusOK, gin.H{
 		"userId": userID.String(),
 	})
 }

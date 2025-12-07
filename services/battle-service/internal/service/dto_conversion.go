@@ -49,7 +49,7 @@ func (s *BattleService) buildBattleResponseDTO(ctx context.Context, scene *model
 			monsterIDStr := participant.MonsterSheetID.String()
 			participantDTO.MonsterSheetID = &monsterIDStr
 
-			monster, err := s.sheetClient.GetMonster(ctx, *participant.MonsterSheetID)
+			monster, err := s.gateway.GetMonster(ctx, *participant.MonsterSheetID)
 			if err != nil {
 				participantDTO.Name = "Удаленный монстр"
 				participantDTO.CurrentHP = 0
@@ -99,7 +99,7 @@ func (s *BattleService) convertParticipantsToDTO(ctx context.Context, participan
 			monsterIDStr := participant.MonsterSheetID.String()
 			participantDTO.MonsterSheetID = &monsterIDStr
 
-			monster, err := s.sheetClient.GetMonster(ctx, *participant.MonsterSheetID)
+			monster, err := s.gateway.GetMonster(ctx, *participant.MonsterSheetID)
 			if err != nil {
 				participantDTO.Name = "Удаленный монстр"
 				participantDTO.CurrentHP = 0

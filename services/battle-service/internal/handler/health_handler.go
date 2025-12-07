@@ -3,41 +3,37 @@ package handler
 import (
 	"context"
 	"database/sql"
+	"github.com/gin-gonic/gin"
 	"log"
 	"net/http"
 
 	"github.com/redis/go-redis/v9"
 )
 
-type Handler struct {
+type HealthHandler struct {
 	DB  *sql.DB
 	RDB *redis.Client
 }
 
-func NewHandler(db *sql.DB, rdb *redis.Client) *Handler {
-	return &Handler{
+func NewHealthHandler(db *sql.DB, rdb *redis.Client) *HealthHandler {
+	return &HealthHandler{
 		DB:  db,
 		RDB: rdb,
 	}
 }
 
-func (h *Handler) Health(w http.ResponseWriter, r *http.Request) {
+func (h *HealthHandler) Health(c *gin.Context) {
 	if err := h.DB.Ping(); err != nil {
 		log.Printf("Postgres unhealthy: %v", err)
-		writeError(w, http.StatusInternalServerError, "Postgres unhealthy")
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Postgres unhealthy"})
 		return
 	}
 
 	if err := h.RDB.Ping(context.Background()).Err(); err != nil {
 		log.Printf("Redis unhealthy: %v", err)
-		writeError(w, http.StatusInternalServerError, "Redis unhealthy")
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Redis unhealthy"})
 		return
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusOK)
-	_, err := w.Write([]byte(`{"status":"ok"}`))
-	if err != nil {
-		log.Printf("failed to write response for %s %s: %v", r.Method, r.URL.Path, err)
-	}
+	c.JSON(http.StatusOK, gin.H{"status": "ok"})
 }
