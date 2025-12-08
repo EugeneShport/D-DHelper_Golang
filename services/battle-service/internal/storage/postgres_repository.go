@@ -23,7 +23,7 @@ func NewPostgresRepository(db *sql.DB) *PostgresRepository {
 func (r *PostgresRepository) CreateScene(ctx context.Context, scene *models.Scene) error {
 	query := `
 		INSERT INTO scenes (id, name, description, status, current_turn_index, 
-			round_number, player_count, expirience, access_status, created_by, created_at, updated_at)
+			round_number, player_count, experience, access_status, created_by, created_at, updated_at)
 		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
 	`
 	_, err := r.db.ExecContext(ctx, query,
@@ -38,7 +38,7 @@ func (r *PostgresRepository) CreateScene(ctx context.Context, scene *models.Scen
 func (r *PostgresRepository) GetScene(ctx context.Context, id uuid.UUID) (*models.Scene, error) {
 	query := `
 		SELECT id,name,description,status,current_turn_index,round_number,
-		       player_count,expirience,access_status,created_by,created_at,updated_at
+		       player_count,experience,access_status,created_by,created_at,updated_at
 		FROM scenes WHERE id=$1
 	`
 	var scene models.Scene
@@ -57,7 +57,7 @@ func (r *PostgresRepository) GetScene(ctx context.Context, id uuid.UUID) (*model
 func (r *PostgresRepository) GetScenesByUser(ctx context.Context, userID uuid.UUID) ([]*models.Scene, error) {
 	query := `
 		SELECT id,name,description,status,current_turn_index,round_number,
-		       player_count,expirience,access_status,created_by,created_at,updated_at
+		       player_count,experience,access_status,created_by,created_at,updated_at
 		FROM scenes WHERE created_by=$1 ORDER BY updated_at DESC
 	`
 	rows, err := r.db.QueryContext(ctx, query, userID)
@@ -85,7 +85,7 @@ func (r *PostgresRepository) GetScenesByUser(ctx context.Context, userID uuid.UU
 func (r *PostgresRepository) UpdateScene(ctx context.Context, scene *models.Scene) error {
 	query := `
 		UPDATE scenes SET name=$1, description=$2, status=$3, current_turn_index=$4,
-		    round_number=$5, player_count=$6, expirience=$7, access_status=$8, updated_at=$9
+		    round_number=$5, player_count=$6, experience=$7, access_status=$8, updated_at=$9
 		WHERE id=$10
 	`
 	_, err := r.db.ExecContext(ctx, query,
@@ -107,7 +107,7 @@ func (r *PostgresRepository) DeleteScene(ctx context.Context, id uuid.UUID) erro
 func (r *PostgresRepository) GetAllScenes(ctx context.Context, userID uuid.UUID) ([]*models.Scene, error) {
 	query := `
 		SELECT id,name,description,status,current_turn_index,round_number,
-		       player_count,expirience,access_status,created_by,created_at,updated_at
+		       player_count,experience,access_status,created_by,created_at,updated_at
 		FROM scenes ORDER BY updated_at DESC
 	`
 	rows, err := r.db.QueryContext(ctx, query)

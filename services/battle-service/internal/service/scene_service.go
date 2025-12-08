@@ -14,7 +14,7 @@ import (
 	"github.com/google/uuid"
 )
 
-// CreateScene создает новую сцену (перенесено из оригинала)
+// CreateScene создает новую сцену
 func (s *BattleService) CreateScene(ctx context.Context, req *dto.SceneCreateDTO, userID uuid.UUID) (*dto.SceneResponseDTO, error) {
 	if req.PlayerCount < 1 {
 		return nil, fmt.Errorf("player count must be at least 1")
@@ -38,11 +38,9 @@ func (s *BattleService) CreateScene(ctx context.Context, req *dto.SceneCreateDTO
 	totalExp := 0
 	monsterCount := 0
 
-	// сначала добавляем монстров
 	for _, monsterIDStr := range req.Monsters {
 		monsterID, err := uuid.Parse(monsterIDStr)
 		if err != nil {
-			// пропускаем некорректный id
 			continue
 		}
 
