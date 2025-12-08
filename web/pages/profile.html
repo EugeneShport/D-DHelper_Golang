@@ -49,17 +49,16 @@
 </head>
 <body>
 <div class="card">
-    <h1>Привет, {{ . }}!</h1>
+    <h1>Привет, {{ .Username }}!</h1>
     <p>Ты успешно вошёл в аккаунт</p>
     <button class="logout-btn" onclick="logout()">Выйти</button>
 </div>
 
 <script>
     function logout() {
-        // Просто делаем POST на /logout и редиректимся
         fetch("/api/v1/logout", { method: "POST" })
-            .then(() => location.href = "/api/v1/login")
-            .catch(() => location.href = "/api/v1/login");
+            .then(() => location.href = "/pages/login.html") // <- сюда
+            .catch(() => location.href = "/pages/login.html");
     }
 </script>
 </body>

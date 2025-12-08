@@ -1,10 +1,10 @@
-// internal/handler/auth_handler.go
 package handler
 
 import (
 	"net/http"
 
 	"api-gateway/internal/service"
+
 	"github.com/gin-gonic/gin"
 )
 
@@ -23,42 +23,40 @@ func NewAuthHandler(us *service.UserService, as *service.AuthService) *AuthHandl
 // POST /v1/register
 func (h *AuthHandler) Register(c *gin.Context) {
 	var req struct {
-		Username string `json:"username" binding:"required"`
-		Password string `json:"password" binding:"required,min=6"`
-		Email    string `json:"email"    binding:"required,email"`
+		Username string `form:"username" binding:"required"`
+		Password string `form:"password" binding:"required,min=6"`
+		Email    string `form:"email" binding:"required,email"`
 	}
 
-	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid request", "details": err.Error()})
+	if err := c.ShouldBind(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"Error": "Некорректные данные"})
 		return
 	}
 
-	user, err := h.UserService.RegisterUser(c.Request.Context(), req.Username, req.Password, req.Email)
+	_, err := h.UserService.RegisterUser(c.Request.Context(), req.Username, req.Password, req.Email)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "cannot create user"})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Такое имя или email уже зарегистрированы"})
 		return
 	}
 
-	user.Password = ""
-
-	c.JSON(http.StatusCreated, user)
+	c.JSON(http.StatusCreated, gin.H{"status": "ok"})
 }
 
 // POST /v1/login
 func (h *AuthHandler) Login(c *gin.Context) {
 	var req struct {
-		Username string `json:"username" binding:"required"`
-		Password string `json:"password" binding:"required"`
+		Username string `json:"username" form:"username" binding:"required"`
+		Password string `json:"password" form:"password" binding:"required"`
 	}
 
-	if err := c.ShouldBindJSON(&req); err != nil {
+	if err := c.ShouldBind(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid JSON"})
 		return
 	}
 
 	userID, err := h.UserService.Authenticate(c.Request.Context(), req.Username, req.Password)
 	if err != nil {
-		c.JSON(http.StatusUnauthorized, gin.H{"error": "invalid credentials"})
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "Нев найдено такое имя и пароль"})
 		return
 	}
 
@@ -75,7 +73,7 @@ func (h *AuthHandler) Login(c *gin.Context) {
 // POST /v1/logout
 func (h *AuthHandler) Logout(c *gin.Context) {
 	h.AuthService.DeleteSession(c.Request.Context(), c.Writer, c.Request)
-	c.JSON(http.StatusOK, gin.H{"message": "logout success"})
+	c.Redirect(http.StatusFound, "/pages/login.html")
 }
 
 // GET /v1/auth/validate
@@ -95,4 +93,35 @@ func (h *AuthHandler) ValidateSession(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{
 		"userId": userID.String(),
 	})
+}
+
+type ProfilePageData struct {
+	Username string
+}
+
+// GET /v1/profile
+func (h *AuthHandler) Profile(c *gin.Context) {
+	sessionID, err := c.Cookie("session_id")
+	if err != nil || sessionID == "" {
+		c.Redirect(http.StatusFound, "/pages/login.html")
+		return
+	}
+
+	userID, err := h.AuthService.GetUserIDBySession(c.Request.Context(), sessionID)
+	if err != nil {
+		c.Redirect(http.StatusFound, "/pages/login.html")
+		return
+	}
+
+	user, err := h.UserService.GetUserByID(c.Request.Context(), userID.String())
+	if err != nil {
+		c.Redirect(http.StatusSeeOther, "/pages/login.html")
+		return
+	}
+
+	data := ProfilePageData{
+		Username: user.Username,
+	}
+
+	c.HTML(http.StatusOK, "profile.html", data)
 }

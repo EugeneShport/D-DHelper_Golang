@@ -5,12 +5,13 @@ import (
 	"battle-service/internal/middleware"
 	"context"
 	"database/sql"
-	"github.com/redis/go-redis/v9"
 	"log"
 	"net/http"
 	"os"
 	"os/signal"
 	"time"
+
+	"github.com/redis/go-redis/v9"
 
 	"battle-service/internal/config"
 	"battle-service/internal/handler"
@@ -74,7 +75,7 @@ func main() {
 
 	r := gin.New()
 	r.Use(gin.Recovery())
-	//r.Use(middleware.GinLogger())
+	r.Use(middleware.GinLogger())
 	r.Use(middleware.GinPrometheus())
 
 	// метрика: стандартные метрики Go и процесса

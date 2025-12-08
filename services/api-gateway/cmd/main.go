@@ -6,6 +6,7 @@ import (
 	"api-gateway/internal/service"
 	"api-gateway/internal/storage"
 	migration "api-gateway/migrations"
+
 	"github.com/gin-gonic/gin"
 
 	"context"
@@ -46,6 +47,10 @@ func main() {
 	h := handler.NewHandlers(userService, authService)
 
 	r := gin.New()
+
+	r.NoRoute(func(c *gin.Context) {
+		c.Redirect(http.StatusFound, "/pages/404.html")
+	})
 
 	handler.SetupRoutes(r, h, cfg, authService)
 

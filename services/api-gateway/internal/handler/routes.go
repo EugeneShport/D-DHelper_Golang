@@ -36,6 +36,7 @@ func SetupRoutes(r *gin.Engine, h *Handlers, cfg *config.Config, authService *se
 	{
 		// === Аутентификация ===
 		api.POST("/logout", h.Auth.Logout)
+		api.GET("/profile", h.Auth.Profile)
 		api.GET("/auth/validate", h.Auth.ValidateSession)
 
 		// === Прокси в Sheet Service (монстры) ===
