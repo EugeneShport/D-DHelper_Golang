@@ -18,21 +18,45 @@
             padding: 2em;
             border-radius: 10px;
             box-shadow: 0 0 10px rgba(0,0,0,0.1);
-            width: 300px;
+            width: 320px;
             text-align: center;
         }
         input, button {
-            padding: 0.5em;
+            padding: 0.6em;
             margin: 0.5em 0;
             width: 100%;
             box-sizing: border-box;
+            font-size: 1em;
+        }
+        button {
+            cursor: pointer;
+            background: #0066ff;
+            color: white;
+            border: none;
+            border-radius: 5px;
+        }
+        button:hover {
+            background: #0053cc;
         }
         .toggle {
             margin-top: 1em;
             font-size: 0.9em;
-            cursor: pointer;
-            color: blue;
+        }
+        .toggle a {
+            color: #0066ff;
+            text-decoration: none;
+        }
+        .toggle a:hover {
             text-decoration: underline;
+        }
+        #error {
+            display: none;
+            margin-top: 0.8em;
+            background: #ffe6e6;
+            color: #b30000;
+            padding: 0.6em;
+            border-radius: 6px;
+            font-size: 0.9em;
         }
     </style>
 </head>
@@ -40,14 +64,49 @@
 
 <div class="container">
     <h2>Вход</h2>
-    <form method="POST" action="/api/v1/login">
+
+    <div id="error"></div>
+
+    <form id="loginForm">
         <input type="text" name="username" placeholder="Имя пользователя" required>
         <input type="password" name="password" placeholder="Пароль" required>
         <button type="submit">Войти</button>
     </form>
-    {{if .Error}}<p style="color:red;">{{.Error}}</p>{{end}}
+
     <p class="toggle"><a href="/pages/register.html">Нет аккаунта? Зарегистрироваться</a></p>
 </div>
+
+<script>
+    document.getElementById("loginForm").addEventListener("submit", async function (e) {
+        e.preventDefault();
+
+        const errorBlock = document.getElementById("error");
+        errorBlock.style.display = "none";
+        errorBlock.textContent = "";
+
+        const data = new FormData(e.target);
+
+        try {
+            const response = await fetch("/api/v1/login", {
+                method: "POST",
+                body: data
+            });
+
+            const result = await response.json().catch(() => ({}));
+
+            if (!response.ok) {
+                errorBlock.textContent = result.error || "Неверные учетные данные";
+                errorBlock.style.display = "block";
+                return;
+            }
+
+            window.location.href = "/pages/home.html";
+        } catch (err) {
+            errorBlock.textContent = "Сервер недоступен. Попробуйте позже.";
+            errorBlock.style.display = "block";
+        }
+    });
+</script>
 
 </body>
 </html>

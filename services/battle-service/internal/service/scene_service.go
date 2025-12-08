@@ -1,0 +1,251 @@
+/*
+Методы по сценам (Create, Update, Delete, GetAll, Get)
+*/
+package service
+
+import (
+	"context"
+	"fmt"
+	"time"
+
+	"battle-service/internal/dto"
+	"battle-service/pkg/models"
+
+	"github.com/google/uuid"
+)
+
+// CreateScene создает новую сцену (перенесено из оригинала)
+func (s *BattleService) CreateScene(ctx context.Context, req *dto.SceneCreateDTO, userID uuid.UUID) (*dto.SceneResponseDTO, error) {
+	if req.PlayerCount < 1 {
+		return nil, fmt.Errorf("player count must be at least 1")
+	}
+
+	sceneModel := &models.Scene{
+		ID:               uuid.New(),
+		Name:             req.Name,
+		Description:      req.Description,
+		Status:           models.SceneStatusPreparing,
+		CurrentTurnIndex: 0,
+		RoundNumber:      0,
+		PlayerCount:      req.PlayerCount,
+		Experience:       0,
+		AccessStatus:     "private",
+		CreatedBy:        userID,
+		CreatedAt:        time.Now(),
+		UpdatedAt:        time.Now(),
+	}
+
+	totalExp := 0
+	monsterCount := 0
+
+	// сначала добавляем монстров
+	for _, monsterIDStr := range req.Monsters {
+		monsterID, err := uuid.Parse(monsterIDStr)
+		if err != nil {
+			// пропускаем некорректный id
+			continue
+		}
+
+		monster, err := s.gateway.GetMonster(ctx, monsterID)
+		if err != nil {
+			monster = &models.MonsterData{
+				ID:          monsterID,
+				Name:        "Удаленный монстр",
+				Description: "Этот монстр был удален создателем",
+				MaxHP:       0,
+				AC:          0,
+				Experience:  0,
+			}
+		}
+
+		participant := &models.SceneParticipant{
+			ID:              uuid.New(),
+			SceneID:         sceneModel.ID,
+			ParticipantType: models.ParticipantTypeMonster,
+			MonsterSheetID:  &monsterID,
+			PlayerName:      "",
+			DamageTaken:     0,
+			TemporaryHP:     0,
+			InitiativeOrder: 0,
+			InitiativeMod:   models.CalculateModifier(monster.Dex),
+			StatusEffects:   models.StringSlice{},
+		}
+
+		if err := s.repo.CreateParticipant(ctx, participant); err != nil {
+			_ = s.repo.DeleteScene(ctx, sceneModel.ID)
+			return nil, fmt.Errorf("failed to create monster participant: %w", err)
+		}
+		totalExp += monster.Experience
+		monsterCount++
+	}
+
+	// затем игроки
+	for i := 0; i < req.PlayerCount; i++ {
+		playerName := fmt.Sprintf("Игрок %d", i+1)
+		participant := &models.SceneParticipant{
+			ID:              uuid.New(),
+			SceneID:         sceneModel.ID,
+			ParticipantType: models.ParticipantTypePlayer,
+			MonsterSheetID:  nil,
+			PlayerName:      playerName,
+			DamageTaken:     0,
+			TemporaryHP:     0,
+			InitiativeOrder: 0,
+			InitiativeMod:   2,
+			StatusEffects:   models.StringSlice{},
+		}
+
+		if err := s.repo.CreateParticipant(ctx, participant); err != nil {
+			_ = s.repo.DeleteScene(ctx, sceneModel.ID)
+			return nil, fmt.Errorf("failed to create player participant: %w", err)
+		}
+	}
+
+	sceneModel.Experience = totalExp
+
+	if err := s.repo.CreateScene(ctx, sceneModel); err != nil {
+		return nil, fmt.Errorf("failed to create scene: %w", err)
+	}
+
+	sceneDTO := &dto.SceneResponseDTO{
+		ID:            sceneModel.ID,
+		Name:          sceneModel.Name,
+		Description:   sceneModel.Description,
+		Status:        string(sceneModel.Status),
+		CurrentTurn:   sceneModel.CurrentTurnIndex,
+		RoundNumber:   sceneModel.RoundNumber,
+		PlayerCount:   sceneModel.PlayerCount,
+		Experience:    sceneModel.Experience,
+		AccessStatus:  sceneModel.AccessStatus,
+		CreatedBy:     sceneModel.CreatedBy,
+		CreatedAt:     sceneModel.CreatedAt,
+		UpdatedAt:     sceneModel.UpdatedAt,
+		MonstersCount: monsterCount,
+	}
+
+	return sceneDTO, nil
+}
+
+// GetAllScenes возвращает все сцены
+func (s *BattleService) GetAllScenes(ctx context.Context, userID uuid.UUID) ([]*dto.SceneListDTO, error) {
+	scenes, err := s.repo.GetAllScenes(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+
+	var sceneDTOs []*dto.SceneListDTO
+	for _, scene := range scenes {
+		participants, err := s.repo.GetSceneParticipants(ctx, scene.ID)
+		monsterCount := 0
+		if err == nil {
+			for _, p := range participants {
+				if p.ParticipantType == models.ParticipantTypeMonster {
+					monsterCount++
+				}
+			}
+		}
+
+		sceneDTO := &dto.SceneListDTO{
+			ID:            scene.ID,
+			Name:          scene.Name,
+			Description:   scene.Description,
+			Status:        string(scene.Status),
+			PlayerCount:   scene.PlayerCount,
+			MonstersCount: monsterCount,
+			Experience:    scene.Experience,
+			CreatedAt:     scene.CreatedAt,
+			UpdatedAt:     scene.UpdatedAt,
+		}
+		sceneDTOs = append(sceneDTOs, sceneDTO)
+	}
+
+	return sceneDTOs, nil
+}
+
+// GetScene возвращает сцену по ID
+func (s *BattleService) GetScene(ctx context.Context, sceneID uuid.UUID) (*dto.SceneResponseDTO, error) {
+	scene, err := s.repo.GetScene(ctx, sceneID)
+	if err != nil {
+		return nil, err
+	}
+
+	participants, err := s.repo.GetSceneParticipants(ctx, sceneID)
+	monsterCount := 0
+	if err == nil {
+		for _, p := range participants {
+			if p.ParticipantType == models.ParticipantTypeMonster {
+				monsterCount++
+			}
+		}
+	}
+
+	sceneDTO := &dto.SceneResponseDTO{
+		ID:            scene.ID,
+		Name:          scene.Name,
+		Description:   scene.Description,
+		Status:        string(scene.Status),
+		CurrentTurn:   scene.CurrentTurnIndex,
+		RoundNumber:   scene.RoundNumber,
+		PlayerCount:   scene.PlayerCount,
+		Experience:    scene.Experience,
+		AccessStatus:  scene.AccessStatus,
+		CreatedBy:     scene.CreatedBy,
+		CreatedAt:     scene.CreatedAt,
+		UpdatedAt:     scene.UpdatedAt,
+		MonstersCount: monsterCount,
+	}
+
+	return sceneDTO, nil
+}
+
+// UpdateScene обновляет сцену
+func (s *BattleService) UpdateScene(ctx context.Context, sceneID uuid.UUID, req *dto.SceneUpdateDTO, userID uuid.UUID) error {
+	scene, err := s.repo.GetScene(ctx, sceneID)
+	if err != nil {
+		return err
+	}
+
+	if scene.CreatedBy != userID {
+		return fmt.Errorf("access denied")
+	}
+
+	if req.Name != nil {
+		scene.Name = *req.Name
+	}
+	if req.Description != nil {
+		scene.Description = *req.Description
+	}
+	if req.PlayerCount != nil {
+		scene.PlayerCount = *req.PlayerCount
+	}
+	if req.Status != nil {
+		scene.Status = models.SceneStatus(*req.Status)
+	}
+	scene.UpdatedAt = time.Now()
+
+	if err := s.repo.UpdateScene(ctx, scene); err != nil {
+		return fmt.Errorf("failed to update scene: %w", err)
+	}
+
+	s.cache.DeleteCachedBattleState(ctx, sceneID)
+	return nil
+}
+
+// DeleteScene удаляет сцену
+func (s *BattleService) DeleteScene(ctx context.Context, sceneID, userID uuid.UUID) error {
+	scene, err := s.repo.GetScene(ctx, sceneID)
+	if err != nil {
+		return err
+	}
+
+	if scene.CreatedBy != userID {
+		return fmt.Errorf("access denied")
+	}
+
+	if err := s.repo.DeleteScene(ctx, sceneID); err != nil {
+		return fmt.Errorf("failed to delete scene: %w", err)
+	}
+
+	s.cache.DeleteCachedBattleState(ctx, sceneID)
+	return nil
+}

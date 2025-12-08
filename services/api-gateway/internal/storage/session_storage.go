@@ -6,6 +6,8 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+
+	"github.com/google/uuid"
 )
 
 type SessionStorage struct {
@@ -74,4 +76,29 @@ func (s *SessionStorage) DeleteExpiredSessions(ctx context.Context) error {
 		return fmt.Errorf("delete expired sessions: %w", err)
 	}
 	return nil
+}
+
+func (s *SessionStorage) GetUserIDBySession(ctx context.Context, sessionID string) (uuid.UUID, error) {
+	query := `
+		SELECT user_id 
+		FROM sessions 
+		WHERE session_id=$1 AND expires_at > NOW()
+		LIMIT 1
+	`
+
+	var userID string
+	err := s.DB.QueryRowContext(ctx, query, sessionID).Scan(&userID)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return uuid.Nil, fmt.Errorf("session not found")
+		}
+		return uuid.Nil, fmt.Errorf("database error: %w", err)
+	}
+
+	uid, err := uuid.Parse(userID)
+	if err != nil {
+		return uuid.Nil, fmt.Errorf("invalid user_id in database: %w", err)
+	}
+
+	return uid, nil
 }

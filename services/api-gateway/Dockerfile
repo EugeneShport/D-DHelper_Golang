@@ -2,6 +2,9 @@ FROM golang:1.25.3-alpine3.22 AS builder
 
 WORKDIR /app
 
+ENV GOPROXY=https://proxy.golang.org,direct
+ENV GOSUMDB=off
+
 COPY services/api-gateway/go.mod services/api-gateway/go.sum ./
 RUN go mod download && go mod verify
 

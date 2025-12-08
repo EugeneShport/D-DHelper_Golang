@@ -1,54 +1,45 @@
 package middleware
 
 import (
-	"net/http"
-	"time"
+	"strconv"
 
+	"github.com/gin-gonic/gin"
 	"github.com/prometheus/client_golang/prometheus"
 )
 
 var (
+	HTTPDuration = prometheus.NewHistogramVec(
+		prometheus.HistogramOpts{
+			Name: "http_request_duration_seconds",
+			Help: "Duration of HTTP requests",
+		},
+		[]string{"path", "method"},
+	)
 	HTTPRequests = prometheus.NewCounterVec(
 		prometheus.CounterOpts{
 			Name: "http_requests_total",
-			Help: "Total number of HTTP requests",
+			Help: "Total HTTP requests",
 		},
-		[]string{"method", "endpoint", "status"},
-	)
-
-	HTTPDuration = prometheus.NewHistogramVec(
-		prometheus.HistogramOpts{
-			Name:    "http_request_duration_seconds",
-			Help:    "Duration of HTTP requests",
-			Buckets: prometheus.DefBuckets,
-		},
-		[]string{"method", "endpoint"},
+		[]string{"path", "method", "status"},
 	)
 )
 
 func init() {
-	prometheus.MustRegister(HTTPRequests, HTTPDuration)
+	prometheus.MustRegister(HTTPDuration, HTTPRequests)
 }
 
-func WithMetrics(endpoint string, next http.HandlerFunc) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		start := time.Now()
-		rec := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
+func GinPrometheus() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		timer := prometheus.NewTimer(HTTPDuration.WithLabelValues(c.FullPath(), c.Request.Method))
+		defer timer.ObserveDuration()
 
-		next(rec, r)
+		c.Next()
 
-		duration := time.Since(start).Seconds()
-		HTTPDuration.WithLabelValues(r.Method, endpoint).Observe(duration)
-		HTTPRequests.WithLabelValues(r.Method, endpoint, http.StatusText(rec.status)).Inc()
+		status := strconv.Itoa(c.Writer.Status())
+		HTTPRequests.WithLabelValues(c.FullPath(), c.Request.Method, status).Inc()
 	}
 }
 
-type statusRecorder struct {
-	http.ResponseWriter
-	status int
-}
-
-func (r *statusRecorder) WriteHeader(code int) {
-	r.status = code
-	r.ResponseWriter.WriteHeader(code)
+func GinLogger() gin.HandlerFunc {
+	return gin.Logger()
 }

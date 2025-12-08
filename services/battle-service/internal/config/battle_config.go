@@ -14,6 +14,7 @@ type Config struct {
 	RedisAddr     string
 	RedisPassword string
 	RedisDB       int
+	GatewayURL    string
 }
 
 func Load() *Config {
@@ -27,6 +28,7 @@ func Load() *Config {
 		DatabaseURL:   os.Getenv("DATABASE_URL"),
 		RedisAddr:     os.Getenv("REDIS_ADDR"),
 		RedisPassword: os.Getenv("REDIS_PASSWORD"),
+		GatewayURL:    os.Getenv("GATEWAY_URL"),
 	}
 
 	if dbStr := os.Getenv("REDIS_DB"); dbStr != "" {
@@ -47,6 +49,9 @@ func Load() *Config {
 	}
 	if cfg.RedisAddr == "" {
 		log.Fatal("REDIS_ADDR is required")
+	}
+	if cfg.GatewayURL == "" {
+		log.Fatal("GATEWAY_URL is required")
 	}
 
 	return cfg

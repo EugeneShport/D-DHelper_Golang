@@ -1,53 +1,48 @@
+// internal/handler/handler.go
 package handler
 
 import (
+	"api-gateway/internal/config"
 	"context"
-	"encoding/json"
-	"log"
+	"github.com/gin-gonic/gin"
 	"net/http"
 	"time"
+
+	"api-gateway/internal/service"
 )
 
 type RootHandler struct{}
 
-func NewHandler() *RootHandler {
+func NewRootHandler() *RootHandler {
 	return &RootHandler{}
 }
 
-func (h *RootHandler) Health(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusOK)
-
-	resp := map[string]string{
-		"status": "ok",
-	}
-
-	if err := json.NewEncoder(w).Encode(resp); err != nil {
-		log.Printf("failed to write health response: %v", err)
-	}
+// Health — GET /health
+func (h *RootHandler) Health(c *gin.Context) {
+	c.JSON(http.StatusOK, gin.H{"status": "ok"})
 }
 
-func (h *RootHandler) Status(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "application/json")
-
+// Status — GET /status (проверка всех сервисов)
+func (h *RootHandler) Status(c *gin.Context) {
+	cfg := config.Load()
 	status := map[string]string{
 		"api_gateway": "ok",
-		"sheet":       checkServiceHealth("http://sheet-service:8082/health", 2*time.Second),
-		"battle":      checkServiceHealth("http://battle-service:8081/health", 2*time.Second),
+		"sheet":       checkServiceHealth(cfg.SheetServiceURL+"/health", 2*time.Second),
+		"battle":      checkServiceHealth(cfg.BattleServiceURL+"/health", 2*time.Second),
 	}
 
+	code := http.StatusOK
 	for _, s := range status {
 		if s != "ok" {
-			w.WriteHeader(http.StatusServiceUnavailable)
+			code = http.StatusServiceUnavailable
 			break
 		}
 	}
 
-	if err := json.NewEncoder(w).Encode(status); err != nil {
-		log.Printf("failed to encode health response: %v", err)
-	}
+	c.JSON(code, status)
 }
 
+// Внутренняя функция проверки здоровья сервиса
 func checkServiceHealth(url string, timeout time.Duration) string {
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
@@ -57,7 +52,7 @@ func checkServiceHealth(url string, timeout time.Duration) string {
 		return "error"
 	}
 
-	client := http.Client{}
+	client := &http.Client{Timeout: timeout}
 	resp, err := client.Do(req)
 	if err != nil {
 		return "error"
@@ -68,4 +63,22 @@ func checkServiceHealth(url string, timeout time.Duration) string {
 		return "ok"
 	}
 	return "error"
+}
+
+type Handlers struct {
+	Root *RootHandler
+	Auth *AuthHandler
+	//Monsters *MonstersHandler
+}
+
+func NewHandlers(
+	us *service.UserService,
+	as *service.AuthService,
+	// ms *service.MonstersService,
+) *Handlers {
+	return &Handlers{
+		Root: NewRootHandler(),
+		Auth: NewAuthHandler(us, as),
+		//Monsters: NewMonstersHandler(ms),
+	}
 }

@@ -1,0 +1,44 @@
+// services/sheet-service/internal/handler/routes.go
+package handler
+
+import (
+	"sheet-service/internal/middleware"
+
+	"github.com/gin-gonic/gin"
+	"github.com/prometheus/client_golang/prometheus"
+	"github.com/prometheus/client_golang/prometheus/collectors"
+	"github.com/prometheus/client_golang/prometheus/promhttp"
+)
+
+// SetupRoutes — вся карта API в одном месте
+func SetupRoutes(r *gin.Engine, h *Handler) {
+	// Глобальные middleware
+	r.Use(gin.Recovery())
+	r.Use(middleware.GinLogger())
+	r.Use(middleware.GinPrometheus())
+
+	// Prometheus метрики
+	reg := prometheus.NewRegistry()
+	reg.MustRegister(
+		collectors.NewGoCollector(),
+		collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}),
+	)
+
+	r.GET("/metrics", gin.WrapH(promhttp.HandlerFor(reg, promhttp.HandlerOpts{
+		EnableOpenMetrics: true,
+	})))
+	r.GET("/health", h.Health)
+
+	// === API v1 ===
+	v1 := r.Group("/v1")
+	{
+		monsters := v1.Group("/monsters")
+		{
+			monsters.GET("", h.GetAllMonsters)       // GET    /v1/monsters
+			monsters.POST("", h.CreateMonster)       // POST   /v1/monsters
+			monsters.GET("/:id", h.GetMonster)       // GET    /v1/monsters/:id
+			monsters.PATCH("/:id", h.UpdateMonster)  // PATCH  /v1/monsters/:id
+			monsters.DELETE("/:id", h.DeleteMonster) // DELETE /v1/monsters/:id
+		}
+	}
+}
