@@ -7,6 +7,13 @@
 <p align="center">
   <img src="web/static/image/dnd-logo.jpg" width="95%"  alt="dnd-logo"/>
 </p>
+![dnd-logo](web/static/image/dnd-logo.mp4){width=95% height=auto}
+
+<p align="center">
+  <video src="web/static/image/dnd-logo.mp4" width="95%" controls>
+    Ваш браузер не поддерживает видео.
+  </video>
+</p>
 
 Это микросервис для создания листов персонажей и монстров по D&D.
 Здесь можно добавлять своих существ, сохранять их в базе и либо держать всё в личном кабинете, либо делиться листами с
