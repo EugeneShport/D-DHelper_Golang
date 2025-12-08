@@ -7,10 +7,10 @@
 <p align="center">
   <img src="web/static/image/dnd-logo.jpg" width="95%"  alt="dnd-logo"/>
 </p>
-![dnd-logo](web/static/image/dnd-logo.mp4){width=95% height=auto}
+![dnd-logo](web/static/image/dnd-logo.mp4){width=95% height=50%}
 
 <p align="center">
-  <video src="web/static/image/dnd-logo.mp4" width="95%" controls>
+  <video src="web/static/image/dnd-logo.mp4" width="95%" height=50% controls>
     Ваш браузер не поддерживает видео.
   </video>
 </p>
