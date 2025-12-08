@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Создать новую сцену</title>
+    <style>
+        body { margin:0; font-family:'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background:#1b1b1b; color:#f0f0f0; }
+        header { text-align:center; padding:20px; background:#2c2c2c; box-shadow:0 2px 10px rgba(0,0,0,0.3); }
+        .container { width:90%; max-width:1200px; margin:30px auto; }
+        .form-section { background:#2c2c2c; padding:20px; border-radius:12px; margin-bottom:30px; }
+        label { display:block; margin-top:10px; }
+        input, textarea, button, select { width:100%; padding:8px; margin-top:4px; border-radius:6px; border:1px solid #444; background:#1b1b1b; color:#f0f0f0; box-sizing:border-box; }
+        button { cursor:pointer; transition:.2s; margin-top:6px; }
+        button:hover { background:#4a148c; }
+        .btn-primary { background:#4a148c; color:#fff; }
+        .btn-success { background:#28a745; color:#fff; }
+        .list-section { background:#1f1f1f; padding:10px; border-radius:8px; margin-top:10px; }
+        .list-item { display:flex; justify-content:space-between; padding:4px 0; }
+        .remove-btn { background:#dc3545; color:#fff; border:none; border-radius:4px; cursor:pointer; padding:2px 6px; }
+        .notification { position:fixed; top:20px; right:20px; padding:15px; border-radius:5px; color:white; z-index:1000; }
+        .success { background:#28a745; }
+        .error { background:#dc3545; }
+        a.back-btn { display:inline-block; margin:10px 0; background:#4a148c; color:#fff; padding:8px 16px; border-radius:6px; text-decoration:none; }
+        a.back-btn:hover { background:#7b1fa2; }
+    </style>
+</head>
+<body>
+
+<header>
+    <h1>Создать новую сцену</h1>
+</header>
+
+<div class="container">
+    <a href="/pages/home.html" class="back-btn">← На главную</a>
+
+    <div class="form-section">
+        <h2>Детали сцены</h2>
+        <form id="scene-form">
+            <label for="sceneName">Название сцены</label>
+            <input type="text" id="sceneName" required>
+
+            <label for="sceneDescription">Описание сцены</label>
+            <textarea id="sceneDescription" rows="3"></textarea>
+
+            <label>Игроки</label>
+            <div id="players-list" class="list-section"></div>
+            <input type="text" id="playerNameInput" placeholder="Имя игрока">
+            <button type="button" class="btn-success" onclick="addPlayer()">Добавить игрока</button>
+
+            <label>Монстры</label>
+            <div id="monster-list" class="list-section"></div>
+            <select id="monsterSelect"></select>
+            <button type="button" class="btn-success" onclick="addMonster()">Добавить монстра</button>
+
+            <button type="submit" class="btn-primary">Создать сцену</button>
+        </form>
+    </div>
+</div>
+
+<script>
+    const API_BASE_SCENES = '/api/v1/scenes';
+    const API_BASE_MONSTERS = '/api/v1/monsters';
+    let monsters = [];
+    let selectedMonsters = [];
+    let players = [];
+
+    function showNotification(message,type='success'){
+        const notif = document.createElement('div');
+        notif.className = `notification ${type}`;
+        notif.textContent = message;
+        document.body.appendChild(notif);
+        setTimeout(()=>notif.remove(),3000);
+    }
+
+    async function fetchMonsters(){
+        try{
+            const res = await fetch(API_BASE_MONSTERS);
+            if(!res.ok) throw new Error('Ошибка загрузки монстров');
+            monsters = await res.json();
+            renderMonsterSelect();
+        } catch(err){
+            console.error(err);
+            document.getElementById('monster-list').innerHTML = '<p style="color:red;">Не удалось загрузить монстров</p>';
+        }
+    }
+
+    function renderMonsterSelect(){
+        const select = document.getElementById('monsterSelect');
+        select.innerHTML = '<option value="">Выберите монстра</option>';
+        monsters.forEach(m=>{
+            select.innerHTML += `<option value="${m.id}">${m.name} (HP:${m.maxHP}, AC:${m.ac})</option>`;
+        });
+    }
+
+    function renderSelectedMonsters(){
+        const container = document.getElementById('monster-list');
+        if(selectedMonsters.length===0) container.innerHTML='<p>Монстры не добавлены</p>';
+        else container.innerHTML = selectedMonsters.map(m=>`
+        <div class="list-item">
+            <span>${m.name} (HP:${m.maxHP}, AC:${m.ac})</span>
+            <button type="button" class="remove-btn" onclick="removeMonster('${m.id}')">✕</button>
+        </div>
+    `).join('');
+    }
+
+    function addMonster(){
+        const select = document.getElementById('monsterSelect');
+        const id = select.value;
+        if(!id) return;
+        const monster = monsters.find(m=>m.id===id);
+        if(monster && !selectedMonsters.find(m=>m.id===id)){
+            selectedMonsters.push(monster);
+            renderSelectedMonsters();
+        }
+    }
+
+    function removeMonster(id){
+        selectedMonsters = selectedMonsters.filter(m=>m.id!==id);
+        renderSelectedMonsters();
+    }
+
+    function renderPlayers(){
+        const container = document.getElementById('players-list');
+        if(players.length===0) container.innerHTML='<p>Игроки не добавлены</p>';
+        else container.innerHTML = players.map((p,i)=>`
+        <div class="list-item">
+            <span>${p}</span>
+            <button type="button" class="remove-btn" onclick="removePlayer(${i})">✕</button>
+        </div>
+    `).join('');
+    }
+
+    function addPlayer(){
+        const input = document.getElementById('playerNameInput');
+        const name = input.value.trim();
+        if(!name) return;
+        players.push(name);
+        input.value = '';
+        renderPlayers();
+    }
+
+    function removePlayer(index){
+        players.splice(index,1);
+        renderPlayers();
+    }
+
+    document.getElementById('scene-form').addEventListener('submit', async e=>{
+        e.preventDefault();
+        const name = document.getElementById('sceneName').value;
+        const description = document.getElementById('sceneDescription').value;
+        const payload = {
+            name,
+            description,
+            playerCount: players.length,
+            monsters: selectedMonsters.map(m=>m.id)
+        };
+        try{
+            const res = await fetch(API_BASE_SCENES,{
+                method:'POST',
+                headers:{'Content-Type':'application/json'},
+                body:JSON.stringify(payload)
+            });
+            if(!res.ok) throw new Error('Ошибка создания сцены');
+            showNotification('Сцена создана!');
+            document.getElementById('scene-form').reset();
+            selectedMonsters = [];
+            players = [];
+            renderSelectedMonsters();
+            renderPlayers();
+        }catch(err){
+            console.error(err);
+            showNotification('Ошибка при создании сцены','error');
+        }
+    });
+
+    fetchMonsters();
+</script>
+
+</body>
+</html>

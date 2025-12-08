@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"sheet-service/pkg/models"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -76,6 +77,7 @@ func (s *MonsterStorage) Create(ctx context.Context, m *models.Monster) (string,
 
 	return id, nil
 }
+
 func (s *MonsterStorage) GetByID(ctx context.Context, id string) (*models.Monster, error) {
 	query := `
 		SELECT
@@ -106,6 +108,7 @@ func (s *MonsterStorage) GetByID(ctx context.Context, id string) (*models.Monste
 
 	return &m, nil
 }
+
 func (s *MonsterStorage) GetAll(ctx context.Context) ([]*models.Monster, error) {
 	query := `
 		SELECT
@@ -154,25 +157,22 @@ func (s *MonsterStorage) Update(ctx context.Context, id string, update map[strin
 		return nil
 	}
 
-	query := `UPDATE monsters SET `
-	var params []interface{}
+	columns := make([]string, 0, len(update))
+	params := make([]interface{}, 0, len(update)+1)
 	i := 1
-
-	for column, value := range update {
-		query += column + " = $" + fmt.Sprintf("%d", i) + ", "
-		params = append(params, value)
+	for col, val := range update {
+		columns = append(columns, fmt.Sprintf("%s = $%d", col, i))
+		params = append(params, val)
 		i++
 	}
 
-	query += "updated_at = NOW() WHERE id = $" + fmt.Sprintf("%d", i)
+	columns = append(columns, "updated_at = NOW()")
+
+	query := fmt.Sprintf("UPDATE monsters SET %s WHERE id = $%d", strings.Join(columns, ", "), i)
 	params = append(params, id)
 
 	_, err := s.db.ExecContext(ctx, query, params...)
-	if err != nil {
-		return err
-	}
-
-	return nil
+	return err
 }
 
 func (s *MonsterStorage) Delete(ctx context.Context, id string) error {
