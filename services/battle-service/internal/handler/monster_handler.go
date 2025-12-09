@@ -3,7 +3,6 @@ package handler
 import (
 	"battle-service/internal/clients"
 	"battle-service/internal/service"
-	"context"
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 	"net/http"
@@ -22,7 +21,7 @@ func NewMonsterHandler(battleService *service.BattleService, gateway clients.Gat
 }
 
 func (h *MonsterHandler) GetMonsters(c *gin.Context) {
-	monsters, err := h.BattleService.GetAllMonsters(context.Background())
+	monsters, err := h.BattleService.GetAllMonsters(c)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Server error"})
 		return
@@ -38,7 +37,7 @@ func (h *MonsterHandler) GetMonster(c *gin.Context) {
 		return
 	}
 
-	monster, err := h.BattleService.GetMonsterByID(c.Request.Context(), monsterID)
+	monster, err := h.BattleService.GetMonsterByID(c, monsterID)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "monster not found or service error"})
 		return
@@ -58,7 +57,7 @@ func (h *MonsterHandler) SearchMonsters(c *gin.Context) {
 		return
 	}
 
-	monsters, err := h.BattleService.SearchMonsters(context.Background(), query)
+	monsters, err := h.BattleService.SearchMonsters(c, query)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Server error"})
 		return

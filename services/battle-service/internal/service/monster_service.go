@@ -4,8 +4,8 @@
 package service
 
 import (
-	"context"
 	"fmt"
+	"github.com/gin-gonic/gin"
 
 	"battle-service/internal/dto"
 
@@ -13,7 +13,7 @@ import (
 )
 
 // GetAllMonsters возвращает всех монстров (прокси к sheet)
-func (s *BattleService) GetAllMonsters(ctx context.Context) ([]*dto.MonsterInfoDTO, error) {
+func (s *BattleService) GetAllMonsters(ctx *gin.Context) ([]*dto.MonsterInfoDTO, error) {
 	monsters, err := s.gateway.GetAllMonsters(ctx)
 	if err != nil {
 		return nil, err
@@ -46,7 +46,7 @@ func (s *BattleService) GetAllMonsters(ctx context.Context) ([]*dto.MonsterInfoD
 }
 
 // GetMonsterByID возвращает монстра по ID  (прокси к sheet)
-func (s *BattleService) GetMonsterByID(ctx context.Context, monsterID uuid.UUID) (*dto.MonsterInfoDTO, error) {
+func (s *BattleService) GetMonsterByID(ctx *gin.Context, monsterID uuid.UUID) (*dto.MonsterInfoDTO, error) {
 	monster, err := s.gateway.GetMonster(ctx, monsterID)
 	if err != nil {
 		return nil, fmt.Errorf("failed to fetch monster from gateway: %w", err)
@@ -69,7 +69,7 @@ func (s *BattleService) GetMonsterByID(ctx context.Context, monsterID uuid.UUID)
 }
 
 // SearchMonsters ищет монстров
-func (s *BattleService) SearchMonsters(ctx context.Context, query string) ([]*dto.MonsterInfoDTO, error) {
+func (s *BattleService) SearchMonsters(ctx *gin.Context, query string) ([]*dto.MonsterInfoDTO, error) {
 	monsters, err := s.gateway.SearchMonsters(ctx, query)
 	if err != nil {
 		return nil, err

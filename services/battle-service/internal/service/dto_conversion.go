@@ -4,7 +4,7 @@
 package service
 
 import (
-	"context"
+	"github.com/gin-gonic/gin"
 
 	"battle-service/internal/dto"
 	"battle-service/pkg/models"
@@ -12,7 +12,7 @@ import (
 	"github.com/google/uuid"
 )
 
-func (s *BattleService) buildBattleResponseDTO(ctx context.Context, scene *models.Scene, participants []*models.SceneParticipant) *dto.BattleResponseDTO {
+func (s *BattleService) buildBattleResponseDTO(ctx *gin.Context, scene *models.Scene, participants []*models.SceneParticipant) *dto.BattleResponseDTO {
 	sceneDTO := &dto.SceneResponseDTO{
 		ID:            scene.ID,
 		Name:          scene.Name,
@@ -78,7 +78,7 @@ func (s *BattleService) buildBattleResponseDTO(ctx context.Context, scene *model
 	}
 }
 
-func (s *BattleService) convertParticipantsToDTO(ctx context.Context, participants []*models.SceneParticipant) []*dto.ParticipantDTO {
+func (s *BattleService) convertParticipantsToDTO(ctx *gin.Context, participants []*models.SceneParticipant) []*dto.ParticipantDTO {
 	var participantDTOs []*dto.ParticipantDTO
 	for _, participant := range participants {
 		participantDTO := &dto.ParticipantDTO{

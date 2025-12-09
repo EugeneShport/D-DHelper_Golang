@@ -4,7 +4,6 @@ import (
 	"battle-service/internal/clients"
 	"battle-service/internal/dto"
 	"battle-service/internal/service"
-	"context"
 	"github.com/gin-gonic/gin"
 	"net/http"
 
@@ -29,7 +28,7 @@ func (h *SceneHandler) GetScenes(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid user ID"})
 		return
 	}
-	scenes, err := h.BattleService.GetAllScenes(context.Background(), userID)
+	scenes, err := h.BattleService.GetAllScenes(c, userID)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Server error"})
 		return
@@ -43,7 +42,7 @@ func (h *SceneHandler) GetScene(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid scene ID"})
 		return
 	}
-	scene, err := h.BattleService.GetScene(context.Background(), sceneID)
+	scene, err := h.BattleService.GetScene(c, sceneID)
 	if err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Scene not found"})
 		return
@@ -52,21 +51,28 @@ func (h *SceneHandler) GetScene(c *gin.Context) {
 }
 
 func (h *SceneHandler) CreateScene(c *gin.Context) {
-	userID, err := uuid.Parse(c.GetString("user_id"))
+	userIDStr := c.GetString("user_id")
+	if userIDStr == "" {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
+		return
+	}
+	userID, err := uuid.Parse(userIDStr)
 	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid user ID"})
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "invalid user id"})
 		return
 	}
 	var req dto.SceneCreateDTO
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid request body"})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid request body"})
 		return
 	}
-	scene, err := h.BattleService.CreateScene(context.Background(), &req, userID)
+
+	scene, err := h.BattleService.CreateScene(c, &req, userID)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Server error"})
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
+
 	c.JSON(http.StatusCreated, scene)
 }
 
@@ -86,7 +92,7 @@ func (h *SceneHandler) UpdateScene(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid request body"})
 		return
 	}
-	if err := h.BattleService.UpdateScene(context.Background(), sceneID, &req, userID); err != nil {
+	if err := h.BattleService.UpdateScene(c, sceneID, &req, userID); err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Server error"})
 		return
 	}
@@ -104,7 +110,7 @@ func (h *SceneHandler) DeleteScene(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid scene ID"})
 		return
 	}
-	if err := h.BattleService.DeleteScene(context.Background(), sceneID, userID); err != nil {
+	if err := h.BattleService.DeleteScene(c, sceneID, userID); err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Server error"})
 		return
 	}

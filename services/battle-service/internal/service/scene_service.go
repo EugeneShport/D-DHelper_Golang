@@ -4,8 +4,8 @@
 package service
 
 import (
-	"context"
 	"fmt"
+	"github.com/gin-gonic/gin"
 	"time"
 
 	"battle-service/internal/dto"
@@ -15,7 +15,7 @@ import (
 )
 
 // CreateScene создает новую сцену
-func (s *BattleService) CreateScene(ctx context.Context, req *dto.SceneCreateDTO, userID uuid.UUID) (*dto.SceneResponseDTO, error) {
+func (s *BattleService) CreateScene(ctx *gin.Context, req *dto.SceneCreateDTO, userID uuid.UUID) (*dto.SceneResponseDTO, error) {
 	if req.PlayerCount < 1 {
 		return nil, fmt.Errorf("player count must be at least 1")
 	}
@@ -125,7 +125,7 @@ func (s *BattleService) CreateScene(ctx context.Context, req *dto.SceneCreateDTO
 }
 
 // GetAllScenes возвращает все сцены
-func (s *BattleService) GetAllScenes(ctx context.Context, userID uuid.UUID) ([]*dto.SceneListDTO, error) {
+func (s *BattleService) GetAllScenes(ctx *gin.Context, userID uuid.UUID) ([]*dto.SceneListDTO, error) {
 	scenes, err := s.repo.GetAllScenes(ctx, userID)
 	if err != nil {
 		return nil, err
@@ -161,7 +161,7 @@ func (s *BattleService) GetAllScenes(ctx context.Context, userID uuid.UUID) ([]*
 }
 
 // GetScene возвращает сцену по ID
-func (s *BattleService) GetScene(ctx context.Context, sceneID uuid.UUID) (*dto.SceneResponseDTO, error) {
+func (s *BattleService) GetScene(ctx *gin.Context, sceneID uuid.UUID) (*dto.SceneResponseDTO, error) {
 	scene, err := s.repo.GetScene(ctx, sceneID)
 	if err != nil {
 		return nil, err
@@ -197,7 +197,7 @@ func (s *BattleService) GetScene(ctx context.Context, sceneID uuid.UUID) (*dto.S
 }
 
 // UpdateScene обновляет сцену
-func (s *BattleService) UpdateScene(ctx context.Context, sceneID uuid.UUID, req *dto.SceneUpdateDTO, userID uuid.UUID) error {
+func (s *BattleService) UpdateScene(ctx *gin.Context, sceneID uuid.UUID, req *dto.SceneUpdateDTO, userID uuid.UUID) error {
 	scene, err := s.repo.GetScene(ctx, sceneID)
 	if err != nil {
 		return err
@@ -230,7 +230,7 @@ func (s *BattleService) UpdateScene(ctx context.Context, sceneID uuid.UUID, req 
 }
 
 // DeleteScene удаляет сцену
-func (s *BattleService) DeleteScene(ctx context.Context, sceneID, userID uuid.UUID) error {
+func (s *BattleService) DeleteScene(ctx *gin.Context, sceneID, userID uuid.UUID) error {
 	scene, err := s.repo.GetScene(ctx, sceneID)
 	if err != nil {
 		return err

@@ -6,6 +6,7 @@ package service
 import (
 	"context"
 	"fmt"
+	"github.com/gin-gonic/gin"
 
 	"battle-service/internal/dto"
 
@@ -13,7 +14,7 @@ import (
 )
 
 // GetParticipants возвращает участников сцены (с проверкой доступа)
-func (s *BattleService) GetParticipants(ctx context.Context, sceneID uuid.UUID, userID uuid.UUID) ([]*dto.ParticipantDTO, error) {
+func (s *BattleService) GetParticipants(ctx *gin.Context, sceneID uuid.UUID, userID uuid.UUID) ([]*dto.ParticipantDTO, error) {
 	scene, err := s.repo.GetScene(ctx, sceneID)
 	if err != nil {
 		return nil, err
