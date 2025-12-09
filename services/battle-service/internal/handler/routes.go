@@ -21,11 +21,11 @@ func SetupRoutes(r *gin.RouterGroup, h *Handlers) {
 	// Битва
 	scene := r.Group("/scenes/:id")
 	{
-		scene.POST("/start", h.Battle.StartBattle)
-		scene.GET("/battle", h.Battle.GetBattle)
-		scene.POST("/next-turn", h.Battle.NextTurn)
-		scene.POST("/pause", h.Battle.PauseBattle)
-		scene.POST("/complete", h.Battle.EndBattle)
+		scene.GET("/battle", h.Battle.GetBattle)    // Возвращает полное состояние битвы (использует кэш)
+		scene.POST("/start", h.Battle.StartBattle)  // Начало битвы (все объекты из сцены переносятся в кеш)
+		scene.POST("/next-turn", h.Battle.NextTurn) // Переход к следующему турну
+		scene.POST("/pause", h.Battle.PauseBattle)  // Поставить игру на паузу (наверное сохранение из кеша в БД)
+		scene.POST("/complete", h.Battle.EndBattle) // Окончание битвы (сохранение в БД)
 	}
 
 	// HP участника
