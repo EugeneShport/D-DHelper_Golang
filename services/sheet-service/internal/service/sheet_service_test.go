@@ -32,7 +32,7 @@ func (m *mockMonsterRepo) GetByID(ctx context.Context, id string) (*models.Monst
 	return args.Get(0).(*models.Monster), args.Error(1)
 }
 
-func (m *mockMonsterRepo) GetAll(ctx context.Context) ([]*models.Monster, error) {
+func (m *mockMonsterRepo) GetAll(ctx context.Context, userID uuid.UUID) ([]*models.Monster, error) {
 	args := m.Called(ctx)
 	return args.Get(0).([]*models.Monster), args.Error(1)
 }

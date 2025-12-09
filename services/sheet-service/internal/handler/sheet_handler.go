@@ -3,6 +3,7 @@ package handler
 
 import (
 	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 	"net/http"
 	"sheet-service/internal/dto"
@@ -26,7 +27,25 @@ func (h *Handler) MetricsHandler() http.Handler {
 }
 
 func (h *Handler) GetAllMonsters(c *gin.Context) {
-	monsters, err := h.Service.GetAllMonsters(c.Request.Context())
+	rawUserID, ok := c.Get("user_id")
+	if !ok {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
+		return
+	}
+
+	userIDStr, ok := rawUserID.(string)
+	if !ok || userIDStr == "" {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "invalid user id"})
+		return
+	}
+
+	userID, err := uuid.Parse(userIDStr)
+	if err != nil {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "invalid user id format"})
+		return
+	}
+
+	monsters, err := h.Service.GetAllMonsters(c.Request.Context(), userID)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to fetch monsters"})
 		return

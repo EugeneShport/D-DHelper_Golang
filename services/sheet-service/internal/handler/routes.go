@@ -16,6 +16,7 @@ func SetupRoutes(r *gin.Engine, h *Handler) {
 	r.Use(gin.Recovery())
 	r.Use(middleware.GinLogger())
 	r.Use(middleware.GinPrometheus())
+	r.Use(middleware.UserIDFromHeader())
 
 	// Prometheus метрики
 	reg := prometheus.NewRegistry()

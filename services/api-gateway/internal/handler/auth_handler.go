@@ -56,7 +56,7 @@ func (h *AuthHandler) Login(c *gin.Context) {
 
 	userID, err := h.UserService.Authenticate(c.Request.Context(), req.Username, req.Password)
 	if err != nil {
-		c.JSON(http.StatusUnauthorized, gin.H{"error": "Нев найдено такое имя и пароль"})
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "Не найдено такое имя и пароль"})
 		return
 	}
 
