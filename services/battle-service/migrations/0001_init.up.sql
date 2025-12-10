@@ -7,7 +7,7 @@ CREATE TABLE scenes (
                         round_number INT NOT NULL,
                         player_count INT NOT NULL,
                         experience INT NOT NULL,
-                        access_status TEXT,
+                        access_status VARCHAR(10) NOT NULL DEFAULT 'private',
                         created_by UUID NOT NULL,
                         created_at TIMESTAMP NOT NULL DEFAULT NOW(),
                         updated_at TIMESTAMP NOT NULL DEFAULT NOW()

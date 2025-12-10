@@ -1,6 +1,7 @@
 package dto
 
 import (
+	"battle-service/pkg/models"
 	"time"
 
 	"github.com/google/uuid"
@@ -10,19 +11,19 @@ import (
 
 // SceneCreateDTO — создание сцены
 type SceneCreateDTO struct {
-	Name         string   `json:"name" binding:"required"`
-	Description  string   `json:"description"`
-	PlayerNames  []string `json:"playerNames" binding:"required"`
-	Monsters     []string `json:"monsters" binding:"required"`
-	AccessStatus string   `json:"accessStatus"`
+	Name         string              `json:"name" binding:"required"`
+	Description  string              `json:"description"`
+	PlayerNames  []string            `json:"playerNames" binding:"required"`
+	Monsters     []uuid.UUID         `json:"monsters" binding:"required"`
+	AccessStatus models.AccessStatus `json:"accessStatus"`
 }
 
 // SceneUpdateDTO — обновление сцены
 type SceneUpdateDTO struct {
-	Name         *string `json:"name"`
-	Description  *string `json:"description"`
-	Status       *string `json:"status"`
-	AccessStatus *string `json:"accessStatus"`
+	Name         *string              `json:"name"`
+	Description  *string              `json:"description"`
+	Status       *string              `json:"status"`
+	AccessStatus *models.AccessStatus `json:"accessStatus"`
 }
 
 func (s SceneUpdateDTO) ToMap() map[string]interface{} {
@@ -37,6 +38,10 @@ func (s SceneUpdateDTO) ToMap() map[string]interface{} {
 
 	if s.Status != nil {
 		out["status"] = *s.Status
+	}
+
+	if s.AccessStatus != nil {
+		out["access_status"] = *s.AccessStatus
 	}
 
 	return out

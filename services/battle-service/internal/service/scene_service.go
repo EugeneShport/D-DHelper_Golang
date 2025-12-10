@@ -30,7 +30,7 @@ func (s *BattleService) CreateScene(ctx *gin.Context, req *dto.SceneCreateDTO, u
 		RoundNumber:      0,
 		PlayerCount:      len(req.PlayerNames),
 		Experience:       0,
-		AccessStatus:     req.AccessStatus,
+		AccessStatus:     models.AccessStatus(req.AccessStatus),
 		CreatedBy:        userID,
 		CreatedAt:        time.Now(),
 		UpdatedAt:        time.Now(),
@@ -49,11 +49,7 @@ func (s *BattleService) CreateScene(ctx *gin.Context, req *dto.SceneCreateDTO, u
 
 	totalExp := 0
 	monsterCount := 0
-	for _, monsterIDStr := range req.Monsters {
-		monsterID, err := uuid.Parse(monsterIDStr)
-		if err != nil {
-			continue
-		}
+	for _, monsterID := range req.Monsters {
 		monster, err := s.gateway.GetMonster(ctx, monsterID)
 		if err != nil {
 			monster = &models.MonsterData{
@@ -114,6 +110,12 @@ func (s *BattleService) CreateScene(ctx *gin.Context, req *dto.SceneCreateDTO, u
 		return nil, fmt.Errorf("failed to update scene experience: %w", err)
 	}
 
+	acc := req.AccessStatus
+	if acc == "" {
+		acc = "private"
+	}
+	sceneModel.AccessStatus = models.AccessStatus(acc)
+
 	// DTO
 	sceneDTO := &dto.SceneResponseDTO{
 		ID:            sceneModel.ID,
@@ -124,7 +126,7 @@ func (s *BattleService) CreateScene(ctx *gin.Context, req *dto.SceneCreateDTO, u
 		RoundNumber:   sceneModel.RoundNumber,
 		PlayerCount:   sceneModel.PlayerCount,
 		Experience:    sceneModel.Experience,
-		AccessStatus:  sceneModel.AccessStatus,
+		AccessStatus:  string(sceneModel.AccessStatus),
 		CreatedBy:     sceneModel.CreatedBy,
 		CreatedAt:     sceneModel.CreatedAt.Unix(),
 		UpdatedAt:     sceneModel.UpdatedAt.Unix(),
@@ -195,7 +197,7 @@ func (s *BattleService) GetScene(ctx *gin.Context, sceneID uuid.UUID) (*dto.Scen
 		RoundNumber:   scene.RoundNumber,
 		PlayerCount:   scene.PlayerCount,
 		Experience:    scene.Experience,
-		AccessStatus:  scene.AccessStatus,
+		AccessStatus:  string(scene.AccessStatus),
 		CreatedBy:     scene.CreatedBy,
 		CreatedAt:     scene.CreatedAt.Unix(),
 		UpdatedAt:     scene.UpdatedAt.Unix(),
@@ -216,22 +218,59 @@ func (s *BattleService) UpdateScene(ctx *gin.Context, sceneID uuid.UUID, req *dt
 		return fmt.Errorf("access denied")
 	}
 
+	if scene.Status == "" {
+		scene.Status = models.SceneStatusPreparing
+	}
+
+	if scene.Status != models.SceneStatusPreparing {
+		// В бою можно регулировать только публичность/название/описание
+		if req.AccessStatus != nil {
+			scene.AccessStatus = *req.AccessStatus
+		}
+		if req.Name != nil {
+			scene.Name = *req.Name
+		}
+		if req.Description != nil {
+			scene.Description = *req.Description
+		}
+
+		scene.UpdatedAt = time.Now()
+
+		if err := s.repo.UpdateScene(ctx, scene); err != nil {
+			return fmt.Errorf("failed to update scene: %w", err)
+		}
+		return nil
+	}
+
+	// ===== Статус PREPARING — можно менять поля подготовки =====
+
 	if req.Name != nil {
 		scene.Name = *req.Name
 	}
 	if req.Description != nil {
 		scene.Description = *req.Description
 	}
-
-	if req.Status != nil {
-		scene.Status = models.SceneStatus(*req.Status)
+	if req.AccessStatus != nil {
+		scene.AccessStatus = *req.AccessStatus
 	}
+
+	// Если статус не передали — всегда PREPARING
+	if req.Status == nil || *req.Status == "" {
+		scene.Status = models.SceneStatusPreparing
+	} else {
+		// Но статус в BATTLE, PAUSED, COMPLETED в UpdateScene запрещен
+		if *req.Status == string(models.SceneStatusPreparing) {
+			scene.Status = models.SceneStatusPreparing
+		}
+	}
+
 	scene.UpdatedAt = time.Now()
 
 	if err := s.repo.UpdateScene(ctx, scene); err != nil {
 		return fmt.Errorf("failed to update scene: %w", err)
 	}
 
+	// Сброс кэша — только если сцена еще готовится
 	s.cache.DeleteCachedBattleState(ctx, sceneID)
 	return nil
 }

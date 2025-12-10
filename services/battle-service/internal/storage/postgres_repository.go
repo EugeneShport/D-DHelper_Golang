@@ -86,16 +86,31 @@ func (r *PostgresRepository) GetScenesByUser(ctx context.Context, userID uuid.UU
 
 func (r *PostgresRepository) UpdateScene(ctx context.Context, scene *models.Scene) error {
 	query := `
-		UPDATE scenes 
-		SET name=$1, description=$2, status=$3, current_turn_index=$4,
-		    round_number=$5, player_count=$6, experience=$7, access_status=$8, created_by = $10, updated_at=$9
-		WHERE id=$10
+	UPDATE scenes
+	SET name = $1,
+	    description = $2,
+	    status = $3,
+	    current_turn_index = $4,
+	    round_number = $5,
+	    player_count = $6,
+	    experience = $7,
+	    access_status = $8,
+	    updated_at = $9
+	WHERE id = $10
 	`
 	_, err := r.db.ExecContext(ctx, query,
-		scene.Name, scene.Description, scene.Status, scene.CurrentTurnIndex,
-		scene.RoundNumber, scene.PlayerCount, scene.Experience, scene.AccessStatus, scene.CreatedBy, time.Now(),
+		scene.Name,
+		scene.Description,
+		scene.Status,
+		scene.CurrentTurnIndex,
+		scene.RoundNumber,
+		scene.PlayerCount,
+		scene.Experience,
+		scene.AccessStatus,
+		time.Now(),
 		scene.ID,
 	)
+
 	return err
 }
 
@@ -115,7 +130,7 @@ func (r *PostgresRepository) GetAllScenes(ctx context.Context, userID uuid.UUID)
 		WHERE created_by=$1 OR access_status = 'public'
 		ORDER BY updated_at DESC
 	`
-	rows, err := r.db.QueryContext(ctx, query)
+	rows, err := r.db.QueryContext(ctx, query, userID)
 	if err != nil {
 		return nil, err
 	}

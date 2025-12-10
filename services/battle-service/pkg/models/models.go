@@ -12,6 +12,13 @@ import (
 
 var rnd = rand.New(rand.NewSource(time.Now().UnixNano()))
 
+type AccessStatus string
+
+const (
+	AccessStatusPublic  AccessStatus = "public"
+	AccessStatusPrivate AccessStatus = "private"
+)
+
 type SceneStatus string
 
 const (
@@ -29,18 +36,18 @@ const (
 )
 
 type Scene struct {
-	ID               uuid.UUID   `json:"id" db:"id"`
-	Name             string      `json:"name" db:"name"`
-	Description      string      `json:"description" db:"description"`
-	Status           SceneStatus `json:"status" db:"status"`
-	CurrentTurnIndex int         `json:"currentTurnIndex" db:"current_turn_index"`
-	RoundNumber      int         `json:"roundNumber" db:"round_number"`
-	PlayerCount      int         `json:"playerCount" db:"player_count"`
-	Experience       int         `json:"experience" db:"experience"`
-	AccessStatus     string      `json:"accessStatus" db:"access_status"`
-	CreatedBy        uuid.UUID   `json:"createdBy" db:"created_by"`
-	CreatedAt        time.Time   `json:"createdAt" db:"created_at"`
-	UpdatedAt        time.Time   `json:"updatedAt" db:"updated_at"`
+	ID               uuid.UUID    `json:"id" db:"id"`
+	Name             string       `json:"name" db:"name"`
+	Description      string       `json:"description" db:"description"`
+	Status           SceneStatus  `json:"status" db:"status"`
+	CurrentTurnIndex int          `json:"currentTurnIndex" db:"current_turn_index"`
+	RoundNumber      int          `json:"roundNumber" db:"round_number"`
+	PlayerCount      int          `json:"playerCount" db:"player_count"`
+	Experience       int          `json:"experience" db:"experience"`
+	AccessStatus     AccessStatus `json:"accessStatus" db:"access_status"`
+	CreatedBy        uuid.UUID    `json:"createdBy" db:"created_by"`
+	CreatedAt        time.Time    `json:"createdAt" db:"created_at"`
+	UpdatedAt        time.Time    `json:"updatedAt" db:"updated_at"`
 }
 
 type SceneParticipant struct {
