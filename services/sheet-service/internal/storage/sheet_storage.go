@@ -109,28 +109,25 @@ func (s *MonsterStorage) GetByID(ctx context.Context, id string) (*models.Monste
 	return &m, nil
 }
 
-func (s *MonsterStorage) GetAll(ctx context.Context) ([]*models.Monster, error) {
+func (s *MonsterStorage) GetAll(ctx context.Context, userID uuid.UUID) ([]*models.Monster, error) {
 	query := `
-		SELECT
-			id, name, max_hp, ac,
-			str, dex, con, int, wis, cha,
-			experience,
-			description, created_by, status,
-			created_at, updated_at
-		FROM monsters
-		ORDER BY created_at DESC
-	`
+        SELECT
+            id, name, max_hp, ac,
+            str, dex, con, int, wis, cha,
+            experience,
+            description, created_by, status,
+            created_at, updated_at
+        FROM monsters
+        WHERE status = 'public' 
+           OR created_by = $1
+        ORDER BY (created_by = $1) DESC, created_at DESC
+    `
 
-	rows, err := s.db.QueryContext(ctx, query)
+	rows, err := s.db.QueryContext(ctx, query, userID)
 	if err != nil {
 		return nil, err
 	}
-	defer func(rows *sql.Rows) {
-		err := rows.Close()
-		if err != nil {
-
-		}
-	}(rows)
+	defer rows.Close()
 
 	var monsters []*models.Monster
 
@@ -147,6 +144,10 @@ func (s *MonsterStorage) GetAll(ctx context.Context) ([]*models.Monster, error) 
 			return nil, err
 		}
 		monsters = append(monsters, &m)
+	}
+
+	if err = rows.Err(); err != nil {
+		return nil, err
 	}
 
 	return monsters, nil

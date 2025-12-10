@@ -28,6 +28,7 @@ func SetupRoutes(r *gin.Engine, h *Handlers, cfg *config.Config, authService *se
 	{
 		v1Public.POST("/register", h.Auth.Register)
 		v1Public.POST("/login", h.Auth.Login)
+		v1Public.GET("/monsters/:id", ProxyTo(cfg.SheetServiceURL))
 	}
 
 	// Защищённые роуты — только с валидной сессией
@@ -42,8 +43,8 @@ func SetupRoutes(r *gin.Engine, h *Handlers, cfg *config.Config, authService *se
 		// === Прокси в Sheet Service (монстры) ===
 		monsters := api.Group("/monsters")
 		{
-			monsters.GET("", ProxyTo(cfg.SheetServiceURL))        // GET    /v1/monsters
-			monsters.GET("/:id", ProxyTo(cfg.SheetServiceURL))    // GET    /v1/monsters/:id
+			monsters.GET("", ProxyTo(cfg.SheetServiceURL)) // GET    /v1/monsters
+			//monsters.GET("/:id", ProxyTo(cfg.SheetServiceURL))    // GET    /v1/monsters/:id
 			monsters.POST("", ProxyTo(cfg.SheetServiceURL))       // POST   /v1/monsters
 			monsters.PATCH("/:id", ProxyTo(cfg.SheetServiceURL))  // PATCH  /v1/monsters/:id
 			monsters.DELETE("/:id", ProxyTo(cfg.SheetServiceURL)) // DELETE /v1/monsters/:id

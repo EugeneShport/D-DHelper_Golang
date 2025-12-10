@@ -12,6 +12,13 @@ import (
 
 var rnd = rand.New(rand.NewSource(time.Now().UnixNano()))
 
+type AccessStatus string
+
+const (
+	AccessStatusPublic  AccessStatus = "public"
+	AccessStatusPrivate AccessStatus = "private"
+)
+
 type SceneStatus string
 
 const (
@@ -29,18 +36,18 @@ const (
 )
 
 type Scene struct {
-	ID               uuid.UUID   `json:"id" db:"id"`
-	Name             string      `json:"name" db:"name"`
-	Description      string      `json:"description" db:"description"`
-	Status           SceneStatus `json:"status" db:"status"`
-	CurrentTurnIndex int         `json:"currentTurnIndex" db:"current_turn_index"`
-	RoundNumber      int         `json:"roundNumber" db:"round_number"`
-	PlayerCount      int         `json:"playerCount" db:"player_count"`
-	Experience       int         `json:"experience" db:"experience"`
-	AccessStatus     string      `json:"accessStatus" db:"access_status"`
-	CreatedBy        uuid.UUID   `json:"createdBy" db:"created_by"`
-	CreatedAt        time.Time   `json:"createdAt" db:"created_at"`
-	UpdatedAt        time.Time   `json:"updatedAt" db:"updated_at"`
+	ID               uuid.UUID    `json:"id" db:"id"`
+	Name             string       `json:"name" db:"name"`
+	Description      string       `json:"description" db:"description"`
+	Status           SceneStatus  `json:"status" db:"status"`
+	CurrentTurnIndex int          `json:"currentTurnIndex" db:"current_turn_index"`
+	RoundNumber      int          `json:"roundNumber" db:"round_number"`
+	PlayerCount      int          `json:"playerCount" db:"player_count"`
+	Experience       int          `json:"experience" db:"experience"`
+	AccessStatus     AccessStatus `json:"accessStatus" db:"access_status"`
+	CreatedBy        uuid.UUID    `json:"createdBy" db:"created_by"`
+	CreatedAt        time.Time    `json:"createdAt" db:"created_at"`
+	UpdatedAt        time.Time    `json:"updatedAt" db:"updated_at"`
 }
 
 type SceneParticipant struct {
@@ -86,13 +93,29 @@ type BattleState struct {
 
 type StringSlice []string
 
-func (s *StringSlice) Scan(value interface{}) error {
-	if value == nil {
-		*s = StringSlice{}
+/*
+	func (s *StringSlice) Scan(value interface{}) error {
+		if value == nil {
+			*s = StringSlice{}
+			return nil
+		}
+
+		switch v := value.(type) {
+		case []byte:
+			return json.Unmarshal(v, s)
+		case string:
+			return json.Unmarshal([]byte(v), s)
+		default:
+			return errors.New("unsupported type for StringSlice")
+		}
+	}
+*/
+func (s *StringSlice) Scan(src interface{}) error {
+	if src == nil {
+		*s = nil
 		return nil
 	}
-
-	switch v := value.(type) {
+	switch v := src.(type) {
 	case []byte:
 		return json.Unmarshal(v, s)
 	case string:
@@ -102,11 +125,19 @@ func (s *StringSlice) Scan(value interface{}) error {
 	}
 }
 
-func (s *StringSlice) Value() (driver.Value, error) {
-	if s == nil {
-		return "[]", nil
+/*
+	func (s *StringSlice) Value() (driver.Value, error) {
+		if s == nil {
+			return "[]", nil
+		}
+		return json.Marshal(s)
 	}
-	return json.Marshal(s)
+*/
+func (s StringSlice) Value() (driver.Value, error) {
+	if s == nil {
+		return []byte("[]"), nil // Пустой массив для nil
+	}
+	return json.Marshal(s) // Marshal []string в []byte
 }
 
 func CalculateInitiative(modifier int) int {

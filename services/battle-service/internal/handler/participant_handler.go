@@ -34,7 +34,7 @@ func (h *ParticipantHandler) GetParticipants(c *gin.Context) {
 		return
 	}
 
-	participants, err := h.BattleService.GetParticipants(context.Background(), sceneID, userID)
+	participants, err := h.BattleService.GetParticipants(c, sceneID, userID)
 	if err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Not found participant"})
 		return

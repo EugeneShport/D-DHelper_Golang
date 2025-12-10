@@ -77,6 +77,7 @@ func main() {
 	r.Use(gin.Recovery())
 	r.Use(middleware.GinLogger())
 	r.Use(middleware.GinPrometheus())
+	r.Use(middleware.SetUserContext())
 
 	// метрика: стандартные метрики Go и процесса
 	// Prometheus метрики

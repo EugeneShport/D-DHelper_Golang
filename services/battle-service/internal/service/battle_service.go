@@ -7,6 +7,7 @@ import (
 	"battle-service/pkg/models"
 	"context"
 	"fmt"
+	"github.com/gin-gonic/gin"
 	"time"
 
 	"github.com/google/uuid"
@@ -37,7 +38,7 @@ func NewBattleService(
 }
 
 // StartBattle начинает битву (инициализация инициативы и перевод в active)
-func (s *BattleService) StartBattle(ctx context.Context, sceneID uuid.UUID, req *dto.BattleStartDTO, userID uuid.UUID) (*dto.BattleResponseDTO, error) {
+func (s *BattleService) StartBattle(ctx *gin.Context, sceneID uuid.UUID, req *dto.BattleStartDTO, userID uuid.UUID) (*dto.BattleResponseDTO, error) {
 	scene, err := s.repo.GetScene(ctx, sceneID)
 	if err != nil {
 		return nil, err
@@ -89,7 +90,7 @@ func (s *BattleService) StartBattle(ctx context.Context, sceneID uuid.UUID, req 
 }
 
 // GetBattleState возвращает полное состояние битвы (использует кэш)
-func (s *BattleService) GetBattleState(ctx context.Context, sceneID uuid.UUID, userID uuid.UUID) (*dto.BattleResponseDTO, error) {
+func (s *BattleService) GetBattleState(ctx *gin.Context, sceneID uuid.UUID, userID uuid.UUID) (*dto.BattleResponseDTO, error) {
 	if cachedState, err := s.cache.GetCachedBattleState(ctx, sceneID); err == nil && cachedState != nil {
 		return s.convertToBattleResponseDTO(cachedState), nil
 	}
@@ -117,7 +118,7 @@ func (s *BattleService) GetBattleState(ctx context.Context, sceneID uuid.UUID, u
 }
 
 // NextTurn переход к следующему ходу
-func (s *BattleService) NextTurn(ctx context.Context, sceneID, userID uuid.UUID) (*dto.BattleResponseDTO, error) {
+func (s *BattleService) NextTurn(ctx *gin.Context, sceneID, userID uuid.UUID) (*dto.BattleResponseDTO, error) {
 	battleState, err := s.GetBattleState(ctx, sceneID, userID)
 	if err != nil {
 		return nil, err

@@ -4,7 +4,9 @@
 package service
 
 import (
-	"context"
+	"time"
+
+	"github.com/gin-gonic/gin"
 
 	"battle-service/internal/dto"
 	"battle-service/pkg/models"
@@ -12,7 +14,7 @@ import (
 	"github.com/google/uuid"
 )
 
-func (s *BattleService) buildBattleResponseDTO(ctx context.Context, scene *models.Scene, participants []*models.SceneParticipant) *dto.BattleResponseDTO {
+func (s *BattleService) buildBattleResponseDTO(ctx *gin.Context, scene *models.Scene, participants []*models.SceneParticipant) *dto.BattleResponseDTO {
 	sceneDTO := &dto.SceneResponseDTO{
 		ID:            scene.ID,
 		Name:          scene.Name,
@@ -22,10 +24,10 @@ func (s *BattleService) buildBattleResponseDTO(ctx context.Context, scene *model
 		RoundNumber:   scene.RoundNumber,
 		PlayerCount:   scene.PlayerCount,
 		Experience:    scene.Experience,
-		AccessStatus:  scene.AccessStatus,
+		AccessStatus:  string(scene.AccessStatus),
 		CreatedBy:     scene.CreatedBy,
-		CreatedAt:     scene.CreatedAt,
-		UpdatedAt:     scene.UpdatedAt,
+		CreatedAt:     scene.CreatedAt.Unix(),
+		UpdatedAt:     scene.UpdatedAt.Unix(),
 		MonstersCount: 0,
 	}
 
@@ -78,7 +80,7 @@ func (s *BattleService) buildBattleResponseDTO(ctx context.Context, scene *model
 	}
 }
 
-func (s *BattleService) convertParticipantsToDTO(ctx context.Context, participants []*models.SceneParticipant) []*dto.ParticipantDTO {
+func (s *BattleService) convertParticipantsToDTO(ctx *gin.Context, participants []*models.SceneParticipant) []*dto.ParticipantDTO {
 	var participantDTOs []*dto.ParticipantDTO
 	for _, participant := range participants {
 		participantDTO := &dto.ParticipantDTO{
@@ -133,10 +135,10 @@ func (s *BattleService) convertToBattleResponseDTO(battleState *models.BattleSta
 		RoundNumber:   battleState.Scene.RoundNumber,
 		PlayerCount:   battleState.Scene.PlayerCount,
 		Experience:    battleState.Scene.Experience,
-		AccessStatus:  battleState.Scene.AccessStatus,
+		AccessStatus:  string(battleState.Scene.AccessStatus),
 		CreatedBy:     battleState.Scene.CreatedBy,
-		CreatedAt:     battleState.Scene.CreatedAt,
-		UpdatedAt:     battleState.Scene.UpdatedAt,
+		CreatedAt:     battleState.Scene.CreatedAt.Unix(),
+		UpdatedAt:     battleState.Scene.UpdatedAt.Unix(),
 		MonstersCount: 0,
 	}
 
@@ -180,10 +182,10 @@ func (s *BattleService) convertToBattleState(battleDTO *dto.BattleResponseDTO) *
 		RoundNumber:      battleDTO.Scene.RoundNumber,
 		PlayerCount:      battleDTO.Scene.PlayerCount,
 		Experience:       battleDTO.Scene.Experience,
-		AccessStatus:     battleDTO.Scene.AccessStatus,
+		AccessStatus:     models.AccessStatus(battleDTO.Scene.AccessStatus),
 		CreatedBy:        battleDTO.Scene.CreatedBy,
-		CreatedAt:        battleDTO.Scene.CreatedAt,
-		UpdatedAt:        battleDTO.Scene.UpdatedAt,
+		CreatedAt:        time.Unix(battleDTO.Scene.CreatedAt, 0),
+		UpdatedAt:        time.Unix(battleDTO.Scene.UpdatedAt, 0),
 	}
 
 	var participants []*models.SceneParticipant

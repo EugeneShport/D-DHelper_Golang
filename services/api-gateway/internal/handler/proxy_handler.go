@@ -26,6 +26,9 @@ func ProxyTo(serviceURL string) gin.HandlerFunc {
 	}
 
 	return func(c *gin.Context) {
+		if userID, exists := c.Get("user_id"); exists {
+			c.Request.Header.Set("X-User-ID", userID.(string))
+		}
 		proxy.ServeHTTP(c.Writer, c.Request)
 	}
 }

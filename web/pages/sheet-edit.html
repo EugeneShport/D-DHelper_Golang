@@ -5,92 +5,27 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Редактор монстров</title>
     <style>
-        body {
-            margin: 0;
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            background: #1b1b1b;
-            color: #f0f0f0;
-        }
-        header {
-            text-align: center;
-            padding: 20px;
-            background: #2c2c2c;
-            box-shadow: 0 2px 10px rgba(0,0,0,0.3);
-        }
-        header h1 {
-            margin: 0;
-        }
-        .container {
-            width: 90%;
-            max-width: 1200px;
-            margin: 30px auto;
-        }
-        .form-section, .monsters-section {
-            background: #2c2c2c;
-            padding: 20px;
-            border-radius: 12px;
-            margin-bottom: 30px;
-        }
-        input, textarea, select, button {
-            width: 100%;
-            padding: 8px;
-            margin: 6px 0;
-            border-radius: 6px;
-            border: 1px solid #444;
-            background: #1b1b1b;
-            color: #f0f0f0;
-            box-sizing: border-box;
-        }
-        textarea {
-            resize: vertical;
-        }
-        button {
-            cursor: pointer;
-            transition: 0.2s;
-        }
-        button:hover {
-            background: #4a148c;
-        }
-        .btn-primary { background: #4a148c; color: #fff; }
-        .btn-secondary { background: #6c757d; color: #fff; }
-        .btn-danger { background: #dc3545; color: #fff; }
-        .btn-success { background: #28a745; color: #fff; }
-        .monster-card {
-            background: #1b1b1b;
-            border: 1px solid #444;
-            padding: 15px;
-            border-radius: 8px;
-            margin: 10px 0;
-        }
-        .monster-card h3 {
-            margin: 0 0 10px 0;
-        }
-        .monster-actions {
-            margin-top: 10px;
-        }
-        .notification {
-            position: fixed;
-            top: 20px;
-            right: 20px;
-            padding: 15px;
-            border-radius: 5px;
-            color: white;
-            z-index: 1000;
-        }
-        .success { background: #28a745; }
-        .error { background: #dc3545; }
-        a.back-btn {
-            display: inline-block;
-            margin: 10px 0;
-            background: #4a148c;
-            color: #fff;
-            padding: 8px 16px;
-            border-radius: 6px;
-            text-decoration: none;
-        }
-        a.back-btn:hover {
-            background: #7b1fa2;
-        }
+        body { margin:0; font-family:'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background:#1b1b1b; color:#f0f0f0; }
+        header { text-align:center; padding:20px; background:#2c2c2c; box-shadow:0 2px 10px rgba(0,0,0,0.3); }
+        .container { width:90%; max-width:1200px; margin:30px auto; }
+        .form-section, .monsters-section { background:#2c2c2c; padding:20px; border-radius:12px; margin-bottom:30px; }
+        label { display:block; margin-top:10px; font-weight:bold; }
+        input, textarea, select, button { width:100%; padding:8px; margin-top:4px; border-radius:6px; border:1px solid #444; background:#1b1b1b; color:#f0f0f0; box-sizing:border-box; }
+        textarea { resize:vertical; }
+        button { cursor:pointer; transition:.2s; margin-top:6px; }
+        button:hover { background:#4a148c; }
+        .btn-primary { background:#4a148c; color:#fff; }
+        .btn-success { background:#28a745; color:#fff; }
+        .btn-secondary { background:#6c757d; color:#fff; }
+        .btn-danger { background:#dc3545; color:#fff; }
+        .monster-card { background:#1b1b1b; border:1px solid #444; padding:15px; border-radius:8px; margin:10px 0; }
+        .monster-card h3 { margin:0 0 10px 0; }
+        .monster-actions { margin-top:10px; display:flex; gap:10px; }
+        .notification { position:fixed; top:20px; right:20px; padding:15px; border-radius:5px; color:white; z-index:1000; }
+        .success { background:#28a745; }
+        .error { background:#dc3545; }
+        a.back-btn { display:inline-block; margin:10px 0; background:#4a148c; color:#fff; padding:8px 16px; border-radius:6px; text-decoration:none; }
+        a.back-btn:hover { background:#7b1fa2; }
     </style>
 </head>
 <body>
@@ -103,20 +38,47 @@
     <a href="/pages/home.html" class="back-btn">← На главную</a>
 
     <!-- Форма создания/редактирования -->
-    <div class="form-section">
+    <div class="form-section" id="form-section">
         <h2 id="form-title">Создать монстра</h2>
         <form id="monster-form">
-            <input type="text" id="name" name="name" placeholder="Имя монстра" required>
-            <input type="text" id="createdBy" name="createdBy" placeholder="Создатель" required>
-            <input type="number" id="maxHP" name="maxHP" placeholder="Макс. HP" value="0" min="0">
-            <input type="number" id="ac" name="ac" placeholder="Класс брони (AC)" value="0" min="0">
-            <input type="number" id="str" name="str" placeholder="Сила (STR)" value="10" min="0" max="30">
-            <input type="number" id="dex" name="dex" placeholder="Ловкость (DEX)" value="10" min="0" max="30">
-            <input type="number" id="con" name="con" placeholder="Телосложение (CON)" value="10" min="0" max="30">
-            <input type="number" id="int" name="int" placeholder="Интеллект (INT)" value="10" min="0" max="30">
-            <input type="number" id="wis" name="wis" placeholder="Мудрость (WIS)" value="10" min="0" max="30">
-            <input type="number" id="cha" name="cha" placeholder="Харизма (CHA)" value="10" min="0" max="30">
-            <textarea id="description" name="description" rows="4" placeholder="Описание монстра"></textarea>
+            <label for="name">Имя монстра</label>
+            <input type="text" id="name" required>
+
+            <label for="maxHP">Макс. HP</label>
+            <input type="number" id="maxHP" value="0" min="0">
+
+            <label for="ac">Класс брони (AC)</label>
+            <input type="number" id="ac" value="0" min="0">
+
+            <label for="str">Сила (STR)</label>
+            <input type="number" id="str" value="10" min="0" max="30">
+
+            <label for="dex">Ловкость (DEX)</label>
+            <input type="number" id="dex" value="10" min="0" max="30">
+
+            <label for="con">Телосложение (CON)</label>
+            <input type="number" id="con" value="10" min="0" max="30">
+
+            <label for="int">Интеллект (INT)</label>
+            <input type="number" id="int" value="10" min="0" max="30">
+
+            <label for="wis">Мудрость (WIS)</label>
+            <input type="number" id="wis" value="10" min="0" max="30">
+
+            <label for="cha">Харизма (CHA)</label>
+            <input type="number" id="cha" value="10" min="0" max="30">
+
+            <label for="experience">Опыт (EXP)</label>
+            <input type="number" id="experience" value="0" min="0">
+
+            <label for="status">Статус</label>
+            <select id="status">
+                <option value="private">Приватный</option>
+                <option value="public">Публичный</option>
+            </select>
+
+            <label for="description">Описание</label>
+            <textarea id="description" rows="4"></textarea>
 
             <button type="submit" class="btn-primary" id="submit-btn">Создать монстра</button>
             <button type="button" class="btn-secondary" id="cancel-btn" style="display:none;">Отмена</button>
@@ -131,7 +93,6 @@
         </div>
         <div style="margin-top:10px;">
             <button class="btn-success" onclick="fetchMonsters()">Обновить</button>
-            <button class="btn-primary" onclick="addMockData()">Добавить тестовые данные</button>
         </div>
     </div>
 </div>
@@ -140,30 +101,40 @@
     const API_BASE = '/api/v1/monsters';
     let monsters = [];
     let editingMonsterId = null;
+    let currentUserId = '';
 
-    function calculateModifier(score) {
-        return Math.floor((score - 10) / 2);
+    async function fetchCurrentUser(){
+        try{
+            const res = await fetch('/api/v1/auth/validate');
+            if(res.ok){
+                const data = await res.json();
+                currentUserId = data.userId;
+            }
+        }catch(e){ console.error(e); }
     }
 
-    function showNotification(message, type='success') {
-        const notification = document.createElement('div');
-        notification.className = `notification ${type}`;
-        notification.textContent = message;
-        document.body.appendChild(notification);
-        setTimeout(() => notification.remove(), 3000);
+    function showNotification(message, type='success'){
+        const notif = document.createElement('div');
+        notif.className = `notification ${type}`;
+        notif.textContent = message;
+        document.body.appendChild(notif);
+        setTimeout(()=>notif.remove(),3000);
     }
 
-    function updateModifiers() {
-        ['str','dex','con','int','wis','cha'].forEach(ability=>{
-            const input = document.getElementById(ability);
+    function calculateModifier(score){ return Math.floor((score-10)/2); }
+
+    function updateModifiers(){
+        ['str','dex','con','int','wis','cha'].forEach(a=>{
+            const input = document.getElementById(a);
             const mod = calculateModifier(parseInt(input.value)||10);
             input.title = (mod>=0?'+':'')+mod;
         });
     }
 
     document.addEventListener('DOMContentLoaded', ()=>{
+        fetchCurrentUser();
         updateModifiers();
-        document.querySelectorAll('input[type=number]').forEach(i=>i.addEventListener('input', updateModifiers));
+        document.querySelectorAll('input[type=number]').forEach(i=>i.addEventListener('input',updateModifiers));
         document.getElementById('monster-form').addEventListener('submit', handleSubmit);
         document.getElementById('cancel-btn').addEventListener('click', resetForm);
         fetchMonsters();
@@ -171,9 +142,8 @@
 
     async function handleSubmit(e){
         e.preventDefault();
-        const formData = {
+        const payload = {
             name: document.getElementById('name').value,
-            createdBy: document.getElementById('createdBy').value,
             maxHP: parseInt(document.getElementById('maxHP').value)||0,
             ac: parseInt(document.getElementById('ac').value)||0,
             str: parseInt(document.getElementById('str').value)||10,
@@ -182,21 +152,24 @@
             int: parseInt(document.getElementById('int').value)||10,
             wis: parseInt(document.getElementById('wis').value)||10,
             cha: parseInt(document.getElementById('cha').value)||10,
-            description: document.getElementById('description').value
+            experience: parseInt(document.getElementById('experience').value)||0,
+            status: document.getElementById('status').value,
+            description: document.getElementById('description').value,
+            createdBy: currentUserId
         };
-        try {
-            let response;
+        try{
+            let res;
             if(editingMonsterId){
-                response = await fetch(`${API_BASE}/${editingMonsterId}`, { method:'PATCH', headers:{'Content-Type':'application/json'}, body:JSON.stringify(formData)});
+                res = await fetch(`${API_BASE}/${editingMonsterId}`, {method:'PATCH', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload)});
                 showNotification('Монстр обновлён!');
             } else {
-                response = await fetch(API_BASE, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(formData)});
+                res = await fetch(API_BASE, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload)});
                 showNotification('Монстр создан!');
             }
-            if(!response.ok) throw new Error('Ошибка сервера');
+            if(!res.ok) throw new Error('Ошибка сервера');
             resetForm();
             fetchMonsters();
-        } catch(err){
+        }catch(err){
             console.error(err);
             showNotification('Ошибка при сохранении!', 'error');
         }
@@ -204,11 +177,11 @@
 
     async function fetchMonsters(){
         try{
-            const response = await fetch(API_BASE);
-            if(!response.ok) throw new Error('Ошибка загрузки');
-            monsters = await response.json();
+            const res = await fetch(API_BASE);
+            if(!res.ok) throw new Error('Ошибка загрузки');
+            monsters = await res.json();
             renderMonsters();
-        } catch(err){
+        }catch(err){
             console.error(err);
             document.getElementById('monsters-list').innerHTML = '<p style="color:red;">Не удалось загрузить монстров</p>';
         }
@@ -224,6 +197,8 @@
                 <p>STR: ${m.str} (${calculateModifier(m.str)>=0?'+':''}${calculateModifier(m.str)}) | DEX: ${m.dex} (${calculateModifier(m.dex)>=0?'+':''}${calculateModifier(m.dex)})</p>
                 <p>CON: ${m.con} (${calculateModifier(m.con)>=0?'+':''}${calculateModifier(m.con)}) | INT: ${m.int} (${calculateModifier(m.int)>=0?'+':''}${calculateModifier(m.int)})</p>
                 <p>WIS: ${m.wis} (${calculateModifier(m.wis)>=0?'+':''}${calculateModifier(m.wis)}) | CHA: ${m.cha} (${calculateModifier(m.cha)>=0?'+':''}${calculateModifier(m.cha)})</p>
+                <p>EXP: ${m.experience}</p>
+                <p>Статус: ${m.status}</p>
                 ${m.description?`<p>${m.description}</p>`:''}
                 <div class="monster-actions">
                     <button class="btn-primary" onclick="editMonster('${m.id}')">✏️ Редактировать</button>
@@ -234,11 +209,10 @@
     }
 
     function editMonster(id){
-        const m = monsters.find(mon=>mon.id===id);
+        const m = monsters.find(x=>x.id===id);
         if(!m) return;
         editingMonsterId = id;
         document.getElementById('name').value = m.name;
-        document.getElementById('createdBy').value = m.createdBy;
         document.getElementById('maxHP').value = m.maxHP;
         document.getElementById('ac').value = m.ac;
         document.getElementById('str').value = m.str;
@@ -247,50 +221,33 @@
         document.getElementById('int').value = m.int;
         document.getElementById('wis').value = m.wis;
         document.getElementById('cha').value = m.cha;
-        document.getElementById('description').value = m.description || '';
+        document.getElementById('experience').value = m.experience||0;
+        document.getElementById('status').value = m.status||'private';
+        document.getElementById('description').value = m.description||'';
+
         document.getElementById('form-title').textContent = 'Редактировать монстра';
-        document.getElementById('submit-btn').textContent = 'Обновить монстра';
+        document.getElementById('submit-btn').textContent = 'Обновить';
         document.getElementById('cancel-btn').style.display = 'inline-block';
-        updateModifiers();
+
+        document.getElementById('form-section').scrollIntoView({behavior:'smooth'});
     }
 
     async function deleteMonster(id){
-        if(!confirm('Удалить монстра?')) return;
+        if(!confirm('Удалить?')) return;
         try{
-            const response = await fetch(`${API_BASE}/${id}`, { method:'DELETE' });
-            if(!response.ok) throw new Error('Ошибка удаления');
-            showNotification('Монстр удалён!');
-            fetchMonsters();
-        } catch(err){
-            console.error(err);
-            showNotification('Ошибка удаления!', 'error');
-        }
+            const res = await fetch(`${API_BASE}/${id}`, {method:'DELETE'});
+            if(res.ok){ showNotification('Удалено'); fetchMonsters(); }
+            else showNotification('Ошибка удаления', 'error');
+        }catch(err){ console.error(err); showNotification('Ошибка удаления', 'error'); }
     }
 
     function resetForm(){
-        document.getElementById('monster-form').reset();
         editingMonsterId = null;
+        document.getElementById('monster-form').reset();
         document.getElementById('form-title').textContent = 'Создать монстра';
         document.getElementById('submit-btn').textContent = 'Создать монстра';
         document.getElementById('cancel-btn').style.display = 'none';
         updateModifiers();
-    }
-
-    async function addMockData(){
-        const mock = [
-            {name:'Древний красный дракон', maxHP:546, ac:22, str:30,dex:10,con:29,int:18,wis:15,cha:23,description:'Могущественный дракон', createdBy:'Мастер'},
-            {name:'Лич', maxHP:135, ac:17,str:11,dex:16,con:16,int:20,wis:14,cha:16,description:'Бессмертный некромант', createdBy:'Мастер'}
-        ];
-        try{
-            for(const m of mock){
-                await fetch(API_BASE,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(m)});
-            }
-            showNotification('Тестовые данные добавлены!');
-            fetchMonsters();
-        } catch(err){
-            console.error(err);
-            showNotification('Ошибка добавления!', 'error');
-        }
     }
 </script>
 

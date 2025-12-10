@@ -40,7 +40,7 @@ func (h *BattleHandler) StartBattle(c *gin.Context) {
 		return
 	}
 
-	battleState, err := h.BattleService.StartBattle(c.Request.Context(), sceneID, &req, userID)
+	battleState, err := h.BattleService.StartBattle(c, sceneID, &req, userID)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Server error"})
 		return
@@ -61,7 +61,7 @@ func (h *BattleHandler) GetBattle(c *gin.Context) {
 		return
 	}
 
-	battleState, err := h.BattleService.GetBattleState(context.Background(), sceneID, userID)
+	battleState, err := h.BattleService.GetBattleState(c, sceneID, userID)
 	if err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Battle not found"})
 		return
@@ -81,7 +81,7 @@ func (h *BattleHandler) NextTurn(c *gin.Context) {
 		return
 	}
 
-	battleState, err := h.BattleService.NextTurn(context.Background(), sceneID, userID)
+	battleState, err := h.BattleService.NextTurn(c, sceneID, userID)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Server error"})
 		return

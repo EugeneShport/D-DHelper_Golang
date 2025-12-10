@@ -16,6 +16,8 @@ func GinAuth(authService *service.AuthService) gin.HandlerFunc {
 		}
 		c.Set("user_id", userID)
 
+		c.Request.Header.Set("X-User-ID", userID)
+
 		c.Next()
 	}
 }

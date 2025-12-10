@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Список сцен</title>
+    <style>
+        body { margin:0; font-family:'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background:#1b1b1b; color:#f0f0f0; }
+        header { text-align:center; padding:20px; background:#2c2c2c; box-shadow:0 2px 10px rgba(0,0,0,0.3); }
+        .container { width:90%; max-width:1200px; margin:30px auto; }
+        .scene-card { background:#2c2c2c; border:1px solid #444; padding:15px; border-radius:10px; margin:12px 0; }
+        .scene-card h3 { margin:0 0 10px 0; }
+        .scene-meta { font-size:14px; color:#ccc; }
+        .scene-actions { margin-top:12px; display:flex; gap:10px; }
+        button, a { border:none; border-radius:6px; padding:8px 14px; text-decoration:none; cursor:pointer; transition:.2s; }
+        .btn-primary { background:#4a148c; color:#fff; }
+        .btn-primary:hover { background:#7b1fa2; }
+        .btn-success { background:#28a745; color:#fff; }
+        .btn-success:hover { background:#218838; }
+        .tag { display:inline-block; background:#1b1b1b; border-radius:4px; padding:2px 6px; font-size:12px; border:1px solid #555; }
+        .notification { position:fixed; top:20px; right:20px; padding:15px; border-radius:5px; color:white; z-index:1000; }
+        .success { background:#28a745; }
+        .error { background:#dc3545; }
+        a.back-btn { display:inline-block; margin:10px 0; background:#4a148c; color:#fff; padding:8px 16px; border-radius:6px; text-decoration:none; }
+        a.back-btn:hover { background:#7b1fa2; }
+    </style>
+</head>
+<body>
+
+<header>
+    <h1>Список сцен</h1>
+</header>
+
+<div class="container">
+    <a href="/pages/home.html" class="back-btn">← На главную</a>
+
+    <div id="scenes-list">
+        <p>Загрузка сцен...</p>
+    </div>
+
+    <div style="margin-top:14px;">
+        <button class="btn-success" onclick="fetchScenes()">Обновить</button>
+    </div>
+
+</div>
+
+<script>
+    const API_BASE = '/api/v1/scenes';
+    let scenes = [];
+
+    function showNotification(message, type='success'){
+        const notif = document.createElement('div');
+        notif.className = `notification ${type}`;
+        notif.textContent = message;
+        document.body.appendChild(notif);
+        setTimeout(()=>notif.remove(),3000);
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        fetchScenes();
+    });
+
+    async function fetchScenes(){
+        try{
+            const res = await fetch(API_BASE);
+            if(!res.ok) throw new Error('Ошибка загрузки');
+            scenes = await res.json();
+            renderScenes();
+        }catch(err){
+            console.error(err);
+            document.getElementById('scenes-list').innerHTML = '<p style="color:red;">Не удалось загрузить сцены</p>';
+        }
+    }
+
+    function renderScenes(){
+        const container = document.getElementById('scenes-list');
+        if(scenes.length === 0){
+            container.innerHTML = '<p>Сцен не найдено</p>';
+            return;
+        }
+
+        container.innerHTML = scenes.map(s => `
+            <div class="scene-card">
+                <h3>
+                    <a href="/pages/scene-edit.html?id=${s.id}" class="btn-primary" style="display:inline-block;">
+                        ${s.name}
+                    </a>
+                </h3>
+                <div class="scene-meta">
+                    Игроков: ${s.playerCount} | Раунд: ${s.roundNumber} | Опыт: ${s.experience}
+                </div>
+                <p>Статус: <span class="tag">${s.status}</span></p>
+                ${s.description ? `<p>${s.description}</p>` : ''}
+                <div class="scene-actions">
+                    <button class="btn-success" onclick="startBattle('${s.id}')">Начать бой</button>
+                </div>
+            </div>
+        `).join('');
+    }
+
+    async function startBattle(id){
+        if(!confirm('Начать бой в этой сцене?')) return;
+        try{
+            const res = await fetch(`${API_BASE}/${id}/start`, { method:'POST' });
+            if(!res.ok) throw new Error('Ошибка');
+            showNotification('Бой начат!');
+            window.location.href = `/pages/battle.html?id=${id}`;
+        }catch(err){
+            console.error(err);
+            showNotification('Ошибка запуска боя', 'error');
+        }
+    }
+</script>
+
+</body>
+</html>
