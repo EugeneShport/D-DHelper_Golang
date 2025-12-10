@@ -4,6 +4,8 @@
 package service
 
 import (
+	"time"
+
 	"github.com/gin-gonic/gin"
 
 	"battle-service/internal/dto"
@@ -24,8 +26,8 @@ func (s *BattleService) buildBattleResponseDTO(ctx *gin.Context, scene *models.S
 		Experience:    scene.Experience,
 		AccessStatus:  scene.AccessStatus,
 		CreatedBy:     scene.CreatedBy,
-		CreatedAt:     scene.CreatedAt,
-		UpdatedAt:     scene.UpdatedAt,
+		CreatedAt:     scene.CreatedAt.Unix(),
+		UpdatedAt:     scene.UpdatedAt.Unix(),
 		MonstersCount: 0,
 	}
 
@@ -135,8 +137,8 @@ func (s *BattleService) convertToBattleResponseDTO(battleState *models.BattleSta
 		Experience:    battleState.Scene.Experience,
 		AccessStatus:  battleState.Scene.AccessStatus,
 		CreatedBy:     battleState.Scene.CreatedBy,
-		CreatedAt:     battleState.Scene.CreatedAt,
-		UpdatedAt:     battleState.Scene.UpdatedAt,
+		CreatedAt:     battleState.Scene.CreatedAt.Unix(),
+		UpdatedAt:     battleState.Scene.UpdatedAt.Unix(),
 		MonstersCount: 0,
 	}
 
@@ -182,8 +184,8 @@ func (s *BattleService) convertToBattleState(battleDTO *dto.BattleResponseDTO) *
 		Experience:       battleDTO.Scene.Experience,
 		AccessStatus:     battleDTO.Scene.AccessStatus,
 		CreatedBy:        battleDTO.Scene.CreatedBy,
-		CreatedAt:        battleDTO.Scene.CreatedAt,
-		UpdatedAt:        battleDTO.Scene.UpdatedAt,
+		CreatedAt:        time.Unix(battleDTO.Scene.CreatedAt, 0),
+		UpdatedAt:        time.Unix(battleDTO.Scene.UpdatedAt, 0),
 	}
 
 	var participants []*models.SceneParticipant

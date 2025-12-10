@@ -5,8 +5,9 @@ package service
 
 import (
 	"fmt"
-	"github.com/gin-gonic/gin"
 	"time"
+
+	"github.com/gin-gonic/gin"
 
 	"battle-service/internal/dto"
 	"battle-service/pkg/models"
@@ -16,7 +17,7 @@ import (
 
 // CreateScene создает новую сцену
 func (s *BattleService) CreateScene(ctx *gin.Context, req *dto.SceneCreateDTO, userID uuid.UUID) (*dto.SceneResponseDTO, error) {
-	if req.PlayerCount < 1 {
+	if len(req.PlayerNames) < 1 {
 		return nil, fmt.Errorf("player count must be at least 1")
 	}
 
@@ -27,35 +28,43 @@ func (s *BattleService) CreateScene(ctx *gin.Context, req *dto.SceneCreateDTO, u
 		Status:           models.SceneStatusPreparing,
 		CurrentTurnIndex: 0,
 		RoundNumber:      0,
-		PlayerCount:      req.PlayerCount,
+		PlayerCount:      len(req.PlayerNames),
 		Experience:       0,
-		AccessStatus:     "private",
+		AccessStatus:     req.AccessStatus,
 		CreatedBy:        userID,
 		CreatedAt:        time.Now(),
 		UpdatedAt:        time.Now(),
 	}
 
+	if err := s.repo.CreateScene(ctx, sceneModel); err != nil {
+		return nil, fmt.Errorf("failed to create scene: %w", err)
+	}
+
+	var rollbackErr error
+	defer func() {
+		if rollbackErr != nil {
+			_ = s.repo.DeleteScene(ctx, sceneModel.ID)
+		}
+	}()
+
 	totalExp := 0
 	monsterCount := 0
-
 	for _, monsterIDStr := range req.Monsters {
 		monsterID, err := uuid.Parse(monsterIDStr)
 		if err != nil {
 			continue
 		}
-
 		monster, err := s.gateway.GetMonster(ctx, monsterID)
 		if err != nil {
 			monster = &models.MonsterData{
 				ID:          monsterID,
 				Name:        "Удаленный монстр",
-				Description: "Этот монстр был удален создателем",
+				Description: "Этот монстр был удален",
 				MaxHP:       0,
 				AC:          0,
 				Experience:  0,
 			}
 		}
-
 		participant := &models.SceneParticipant{
 			ID:              uuid.New(),
 			SceneID:         sceneModel.ID,
@@ -68,43 +77,44 @@ func (s *BattleService) CreateScene(ctx *gin.Context, req *dto.SceneCreateDTO, u
 			InitiativeMod:   models.CalculateModifier(monster.Dex),
 			StatusEffects:   models.StringSlice{},
 		}
-
 		if err := s.repo.CreateParticipant(ctx, participant); err != nil {
-			_ = s.repo.DeleteScene(ctx, sceneModel.ID)
+			rollbackErr = err
 			return nil, fmt.Errorf("failed to create monster participant: %w", err)
 		}
 		totalExp += monster.Experience
 		monsterCount++
 	}
 
-	// затем игроки
-	for i := 0; i < req.PlayerCount; i++ {
-		playerName := fmt.Sprintf("Игрок %d", i+1)
+	// Создаём игроков
+	for _, name := range req.PlayerNames {
 		participant := &models.SceneParticipant{
 			ID:              uuid.New(),
 			SceneID:         sceneModel.ID,
 			ParticipantType: models.ParticipantTypePlayer,
 			MonsterSheetID:  nil,
-			PlayerName:      playerName,
+			PlayerName:      name,
 			DamageTaken:     0,
 			TemporaryHP:     0,
 			InitiativeOrder: 0,
 			InitiativeMod:   2,
 			StatusEffects:   models.StringSlice{},
 		}
-
 		if err := s.repo.CreateParticipant(ctx, participant); err != nil {
-			_ = s.repo.DeleteScene(ctx, sceneModel.ID)
+			rollbackErr = err
 			return nil, fmt.Errorf("failed to create player participant: %w", err)
 		}
 	}
 
+	// Обновляем опыт сцены
 	sceneModel.Experience = totalExp
+	sceneModel.UpdatedAt = time.Now()
 
-	if err := s.repo.CreateScene(ctx, sceneModel); err != nil {
-		return nil, fmt.Errorf("failed to create scene: %w", err)
+	if err := s.repo.UpdateScene(ctx, sceneModel); err != nil {
+		rollbackErr = err
+		return nil, fmt.Errorf("failed to update scene experience: %w", err)
 	}
 
+	// DTO
 	sceneDTO := &dto.SceneResponseDTO{
 		ID:            sceneModel.ID,
 		Name:          sceneModel.Name,
@@ -116,11 +126,10 @@ func (s *BattleService) CreateScene(ctx *gin.Context, req *dto.SceneCreateDTO, u
 		Experience:    sceneModel.Experience,
 		AccessStatus:  sceneModel.AccessStatus,
 		CreatedBy:     sceneModel.CreatedBy,
-		CreatedAt:     sceneModel.CreatedAt,
-		UpdatedAt:     sceneModel.UpdatedAt,
+		CreatedAt:     sceneModel.CreatedAt.Unix(),
+		UpdatedAt:     sceneModel.UpdatedAt.Unix(),
 		MonstersCount: monsterCount,
 	}
-
 	return sceneDTO, nil
 }
 
@@ -188,8 +197,8 @@ func (s *BattleService) GetScene(ctx *gin.Context, sceneID uuid.UUID) (*dto.Scen
 		Experience:    scene.Experience,
 		AccessStatus:  scene.AccessStatus,
 		CreatedBy:     scene.CreatedBy,
-		CreatedAt:     scene.CreatedAt,
-		UpdatedAt:     scene.UpdatedAt,
+		CreatedAt:     scene.CreatedAt.Unix(),
+		UpdatedAt:     scene.UpdatedAt.Unix(),
 		MonstersCount: monsterCount,
 	}
 
@@ -213,9 +222,7 @@ func (s *BattleService) UpdateScene(ctx *gin.Context, sceneID uuid.UUID, req *dt
 	if req.Description != nil {
 		scene.Description = *req.Description
 	}
-	if req.PlayerCount != nil {
-		scene.PlayerCount = *req.PlayerCount
-	}
+
 	if req.Status != nil {
 		scene.Status = models.SceneStatus(*req.Status)
 	}

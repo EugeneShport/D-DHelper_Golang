@@ -1,12 +1,12 @@
-// internal/handler/handler.go
 package handler
 
 import (
 	"api-gateway/internal/config"
 	"context"
-	"github.com/gin-gonic/gin"
 	"net/http"
 	"time"
+
+	"github.com/gin-gonic/gin"
 
 	"api-gateway/internal/service"
 )

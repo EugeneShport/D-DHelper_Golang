@@ -86,13 +86,29 @@ type BattleState struct {
 
 type StringSlice []string
 
-func (s *StringSlice) Scan(value interface{}) error {
-	if value == nil {
-		*s = StringSlice{}
+/*
+	func (s *StringSlice) Scan(value interface{}) error {
+		if value == nil {
+			*s = StringSlice{}
+			return nil
+		}
+
+		switch v := value.(type) {
+		case []byte:
+			return json.Unmarshal(v, s)
+		case string:
+			return json.Unmarshal([]byte(v), s)
+		default:
+			return errors.New("unsupported type for StringSlice")
+		}
+	}
+*/
+func (s *StringSlice) Scan(src interface{}) error {
+	if src == nil {
+		*s = nil
 		return nil
 	}
-
-	switch v := value.(type) {
+	switch v := src.(type) {
 	case []byte:
 		return json.Unmarshal(v, s)
 	case string:
@@ -102,11 +118,19 @@ func (s *StringSlice) Scan(value interface{}) error {
 	}
 }
 
-func (s *StringSlice) Value() (driver.Value, error) {
-	if s == nil {
-		return "[]", nil
+/*
+	func (s *StringSlice) Value() (driver.Value, error) {
+		if s == nil {
+			return "[]", nil
+		}
+		return json.Marshal(s)
 	}
-	return json.Marshal(s)
+*/
+func (s StringSlice) Value() (driver.Value, error) {
+	if s == nil {
+		return []byte("[]"), nil // Пустой массив для nil
+	}
+	return json.Marshal(s) // Marshal []string в []byte
 }
 
 func CalculateInitiative(modifier int) int {

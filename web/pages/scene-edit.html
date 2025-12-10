@@ -184,12 +184,22 @@
         const description = document.getElementById('sceneDescription').value.trim();
         const accessStatus = document.getElementById('sceneAccess').value;
 
+        if (!name) {
+            showNotification('Введите название сцены', 'error');
+            return;
+        }
+
+        if (players.length < 1) {
+            showNotification('Добавьте хотя бы одного героя', 'error');
+            return;
+        }
+
         const payload = {
             name,
             description,
-            playerCount: players.length,
-            monsters: selectedMonsters.map(m=>m.id),
-            accessStatus,
+            monsters: selectedMonsters.map(m => m.id),
+            playerNames: players.map(p => p.name),
+            accessStatus
         };
 
         try{

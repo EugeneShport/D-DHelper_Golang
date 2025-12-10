@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"log"
 	"time"
 
 	"battle-service/pkg/models"
@@ -39,7 +40,8 @@ func (r *PostgresRepository) GetScene(ctx context.Context, id uuid.UUID) (*model
 	query := `
 		SELECT id,name,description,status,current_turn_index,round_number,
 		       player_count,experience,access_status,created_by,created_at,updated_at
-		FROM scenes WHERE id=$1
+		FROM scenes 
+		WHERE id=$1
 	`
 	var scene models.Scene
 	err := r.db.QueryRowContext(ctx, query, id).Scan(
@@ -84,14 +86,15 @@ func (r *PostgresRepository) GetScenesByUser(ctx context.Context, userID uuid.UU
 
 func (r *PostgresRepository) UpdateScene(ctx context.Context, scene *models.Scene) error {
 	query := `
-		UPDATE scenes SET name=$1, description=$2, status=$3, current_turn_index=$4,
-		    round_number=$5, player_count=$6, experience=$7, access_status=$8, updated_at=$9
+		UPDATE scenes 
+		SET name=$1, description=$2, status=$3, current_turn_index=$4,
+		    round_number=$5, player_count=$6, experience=$7, access_status=$8, created_by = $10, updated_at=$9
 		WHERE id=$10
 	`
 	_, err := r.db.ExecContext(ctx, query,
 		scene.Name, scene.Description, scene.Status, scene.CurrentTurnIndex,
-		scene.RoundNumber, scene.PlayerCount, scene.Experience, scene.AccessStatus,
-		time.Now(), scene.ID,
+		scene.RoundNumber, scene.PlayerCount, scene.Experience, scene.AccessStatus, scene.CreatedBy, time.Now(),
+		scene.ID,
 	)
 	return err
 }
@@ -108,7 +111,9 @@ func (r *PostgresRepository) GetAllScenes(ctx context.Context, userID uuid.UUID)
 	query := `
 		SELECT id,name,description,status,current_turn_index,round_number,
 		       player_count,experience,access_status,created_by,created_at,updated_at
-		FROM scenes ORDER BY updated_at DESC
+		FROM scenes
+		WHERE created_by=$1 OR access_status = 'public'
+		ORDER BY updated_at DESC
 	`
 	rows, err := r.db.QueryContext(ctx, query)
 	if err != nil {
@@ -133,16 +138,22 @@ func (r *PostgresRepository) GetAllScenes(ctx context.Context, userID uuid.UUID)
 }
 
 func (r *PostgresRepository) CreateParticipant(ctx context.Context, p *models.SceneParticipant) error {
+	log.Printf("Creating participant: ID=%s, SceneID=%s, Type=%s, MonsterID=%v, PlayerName=%s, StatusEffects=%v",
+		p.ID, p.SceneID, p.ParticipantType, p.MonsterSheetID, p.PlayerName, p.StatusEffects)
+
 	query := `
-		INSERT INTO scene_participants (id,scene_id,participant_type,monster_sheet_id,
-			player_name,damage_taken,temporary_hp,initiative_order,initiative_mod,status_effects)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
-	`
+       INSERT INTO scene_participants (id,scene_id,participant_type,monster_sheet_id,
+          player_name,damage_taken,temporary_hp,initiative_order,initiative_mod,status_effects)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
+    `
 	_, err := r.db.ExecContext(ctx, query,
 		p.ID, p.SceneID, p.ParticipantType, p.MonsterSheetID,
 		p.PlayerName, p.DamageTaken, p.TemporaryHP, p.InitiativeOrder,
 		p.InitiativeMod, p.StatusEffects,
 	)
+	if err != nil {
+		log.Printf("Error creating participant: %v", err)
+	}
 	return err
 }
 

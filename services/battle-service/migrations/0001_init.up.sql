@@ -23,5 +23,6 @@ CREATE TABLE scene_participants (
                         temporary_hp INT NOT NULL DEFAULT 0,
                         initiative_order INT NOT NULL,
                         initiative_mod INT NOT NULL,
-                        status_effects JSONB NOT NULL DEFAULT '[]'
+                        status_effects text[] NOT NULL DEFAULT '{}'
 );
+
