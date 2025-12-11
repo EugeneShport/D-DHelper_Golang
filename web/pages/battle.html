@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Битва</title>
+    <style>
+        body { margin:0; font-family:'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background:#1b1b1b; color:#f0f0f0; }
+        header { text-align:center; padding:20px; background:#2c2c2c; box-shadow:0 2px 10px rgba(0,0,0,0.3); }
+        .container { width:90%; max-width:1200px; margin:30px auto; }
+        .battle-info { background:#2c2c2c; padding:15px; border-radius:12px; margin-bottom:20px; display:flex; justify-content:space-between; align-items:center; }
+        .participants-section { background:#2c2c2c; padding:20px; border-radius:12px; }
+        .list-section { background:#1f1f1f; padding:10px; border-radius:8px; margin-top:10px; }
+        .list-item { display:flex; justify-content:space-between; align-items:center; padding:4px 0; }
+        .current-turn { font-weight:bold; color:#ff9800; }
+        .btn { padding:6px 12px; border:none; border-radius:6px; cursor:pointer; background:#4a148c; color:#fff; transition:.2s; }
+        .btn:hover { background:#7b1fa2; }
+        .notification { position:fixed; top:20px; right:20px; padding:15px; border-radius:5px; color:white; z-index:1000; }
+        .success { background:#28a745; }
+        .error { background:#dc3545; }
+        a.back-btn { display:inline-block; margin:10px 0; background:#4a148c; color:#fff; padding:8px 16px; border-radius:6px; text-decoration:none; }
+        a.back-btn:hover { background:#7b1fa2; }
+        .participant-name { font-weight:bold; display:flex; align-items:center; }
+        .participant-name img { width:30px; height:30px; border-radius:50%; margin-right:8px; }
+        .participant-info span { margin-right:10px; }
+        .highlight { background:#4a148c; border-radius:6px; padding:2px 6px; }
+        input.hp-input { width:60px; padding:2px 4px; border-radius:4px; border:1px solid #444; background:#1b1b1b; color:#f0f0f0; text-align:center; }
+    </style>
+</head>
+<body>
+
+<header>
+    <h1 id="scene-title">Сцена</h1>
+</header>
+
+<div class="container">
+    <a href="/pages/home.html" class="back-btn">← На главную</a>
+
+    <div class="battle-info">
+        <div>Текущий тур: <span id="current-turn" class="current-turn">0</span></div>
+        <button id="next-turn-btn" class="btn">Следующий ход</button>
+    </div>
+
+    <div class="participants-section">
+        <h2>Участники</h2>
+        <div id="participants-list" class="list-section"></div>
+    </div>
+</div>
+
+<script>
+    const sceneId = location.pathname.split("/").pop(); // ID сцены из URL
+    let participants = [];
+    let currentTurn = 0;
+
+    function showNotification(message, type='success') {
+        const notif = document.createElement('div');
+        notif.className = `notification ${type}`;
+        notif.textContent = message;
+        document.body.appendChild(notif);
+        setTimeout(() => notif.remove(), 3000);
+    }
+
+    // Загрузка состояния битвы
+    async function loadBattle() {
+        try {
+            const res = await fetch(`/api/v1/scenes/${sceneId}/battle`);
+            if (!res.ok) throw new Error('Ошибка загрузки битвы');
+            const data = await res.json();
+            participants = data.participants;
+            currentTurn = data.currentTurnIndex;
+            document.getElementById('scene-title').textContent = data.scene.name;
+            document.getElementById('current-turn').textContent = currentTurn;
+            renderParticipants();
+        } catch(err) {
+            console.error(err);
+            showNotification('Не удалось загрузить битву', 'error');
+        }
+    }
+
+    // Отрисовка участников
+    function renderParticipants() {
+        const container = document.getElementById('participants-list');
+        container.innerHTML = '';
+        // Сортируем по инициативе (убывание)
+        participants.sort((a,b) => b.initiativeOrder - a.initiativeOrder);
+
+        participants.forEach((p, index) => {
+            const div = document.createElement('div');
+            div.className = 'list-item';
+            if(index === currentTurn) div.classList.add('highlight');
+
+            const imgSrc = p.type === 'monster' ? '/static/image/monstr.png' : '/static/image/hero.jpeg';
+
+            div.innerHTML = `
+            <div class="participant-name">
+                <img src="${imgSrc}" alt="${p.name}">
+                ${p.name} (${p.type})
+            </div>
+            <div class="participant-info">
+                <span>AC: ${p.ac}</span>
+                <span>Инициатива: ${p.initiativeOrder}</span>
+                <span>HP: <input type="number" class="hp-input" value="${p.currentHP}" min="0" data-id="${p.id}"></span>
+                ${p.statusEffects.length > 0 ? `<span>Эффекты: ${p.statusEffects.join(', ')}</span>` : ''}
+            </div>
+        `;
+            container.appendChild(div);
+        });
+
+        // Добавляем обработку изменения HP
+        document.querySelectorAll('.hp-input').forEach(input => {
+            input.addEventListener('change', async (e) => {
+                const participantId = e.target.dataset.id;
+                const newHP = parseInt(e.target.value);
+                if (isNaN(newHP) || newHP < 0) return;
+                try {
+                    const res = await fetch(`/api/v1/participants/${participantId}/hp`, {
+                        method: 'PATCH',
+                        headers: {'Content-Type': 'application/json'},
+                        body: JSON.stringify({hp: newHP})
+                    });
+                    if (!res.ok) throw new Error('Ошибка обновления HP');
+                    showNotification('HP обновлен', 'success');
+                    // Обновляем локально
+                    const participant = participants.find(p => p.id === participantId);
+                    if (participant) participant.currentHP = newHP;
+                } catch(err) {
+                    console.error(err);
+                    showNotification('Не удалось обновить HP', 'error');
+                }
+            });
+        });
+    }
+
+    // Переход к следующему ходу
+    document.getElementById('next-turn-btn').addEventListener('click', async () => {
+        try {
+            const res = await fetch(`/api/v1/scenes/${sceneId}/next-turn`, { method:'POST' });
+            if (!res.ok) throw new Error('Ошибка следующего хода');
+            const data = await res.json();
+            participants = data.participants;
+            currentTurn = data.currentTurnIndex;
+            document.getElementById('current-turn').textContent = currentTurn;
+            renderParticipants();
+        } catch(err) {
+            console.error(err);
+            showNotification('Не удалось выполнить следующий ход', 'error');
+        }
+    });
+
+    // Инициализация страницы
+    loadBattle();
+</script>
+
+</body>
+</html>
