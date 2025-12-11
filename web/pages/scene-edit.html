@@ -52,7 +52,10 @@
             <label>Игроки</label>
             <div id="players-list" class="list-section"></div>
             <input type="text" id="playerNameInput" placeholder="Имя игрока">
-            <input type="number" id="playerInitiativeInput" placeholder="Инициатива" min="0" value="0">
+            <div style="display:flex; align-items:center; margin-top:4px;">
+                <label for="playerInitiativeInput" style="margin-right:8px; min-width:70px;">Инициатива:</label>
+                <input type="number" id="playerInitiativeInput" placeholder="0" min="0" value="0" style="flex:1;">
+            </div>
             <button type="button" class="btn-success" onclick="addPlayer()">Добавить игрока</button>
 
             <label>Монстры</label>
@@ -198,7 +201,10 @@
             name,
             description,
             monsters: selectedMonsters.map(m => m.id),
-            playerNames: players.map(p => p.name),
+            players: players.map(p => ({
+                name: p.name,
+                initiative: p.initiative
+            })),
             accessStatus
         };
 
