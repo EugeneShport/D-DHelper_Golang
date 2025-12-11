@@ -17,7 +17,7 @@ import (
 
 // CreateScene создает новую сцену
 func (s *BattleService) CreateScene(ctx *gin.Context, req *dto.SceneCreateDTO, userID uuid.UUID) (*dto.SceneResponseDTO, error) {
-	if len(req.PlayerNames) < 1 {
+	if len(req.Players) < 1 {
 		return nil, fmt.Errorf("player count must be at least 1")
 	}
 
@@ -28,7 +28,7 @@ func (s *BattleService) CreateScene(ctx *gin.Context, req *dto.SceneCreateDTO, u
 		Status:           models.SceneStatusPreparing,
 		CurrentTurnIndex: 0,
 		RoundNumber:      0,
-		PlayerCount:      len(req.PlayerNames),
+		PlayerCount:      len(req.Players),
 		Experience:       0,
 		AccessStatus:     models.AccessStatus(req.AccessStatus),
 		CreatedBy:        userID,
@@ -82,17 +82,17 @@ func (s *BattleService) CreateScene(ctx *gin.Context, req *dto.SceneCreateDTO, u
 	}
 
 	// Создаём игроков
-	for _, name := range req.PlayerNames {
+	for _, p := range req.Players {
 		participant := &models.SceneParticipant{
 			ID:              uuid.New(),
 			SceneID:         sceneModel.ID,
 			ParticipantType: models.ParticipantTypePlayer,
 			MonsterSheetID:  nil,
-			PlayerName:      name,
+			PlayerName:      p.Name,
 			DamageTaken:     0,
 			TemporaryHP:     0,
-			InitiativeOrder: 0,
-			InitiativeMod:   2,
+			InitiativeOrder: p.Initiative,
+			InitiativeMod:   0,
 			StatusEffects:   models.StringSlice{},
 		}
 		if err := s.repo.CreateParticipant(ctx, participant); err != nil {

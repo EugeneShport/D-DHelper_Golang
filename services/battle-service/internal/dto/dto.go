@@ -9,11 +9,16 @@ import (
 
 //      SCENE
 
+type PlayerInputDTO struct {
+	Name       string `json:"name"`
+	Initiative int    `json:"initiative"`
+}
+
 // SceneCreateDTO — создание сцены
 type SceneCreateDTO struct {
 	Name         string              `json:"name" binding:"required"`
 	Description  string              `json:"description"`
-	PlayerNames  []string            `json:"playerNames" binding:"required"`
+	Players      []PlayerInputDTO    `json:"players" binding:"required"`
 	Monsters     []uuid.UUID         `json:"monsters" binding:"required"`
 	AccessStatus models.AccessStatus `json:"accessStatus"`
 }
