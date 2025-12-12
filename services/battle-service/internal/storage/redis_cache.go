@@ -20,34 +20,107 @@ func NewRedisCache(client *redis.Client) *RedisCache {
 	return &RedisCache{client: client}
 }
 
-func (c *RedisCache) CacheBattleState(ctx context.Context, sceneID uuid.UUID, state *models.BattleState) error {
-	data, err := json.Marshal(state)
+// SceneInstance cache
+//
+// Redis хранит "активный бой", чтобы ускорять операции между ходами.
+// При завершении боя инстанс удаляется из Redis.
+func (c *RedisCache) CacheSceneInstance(ctx context.Context, instance *models.SceneInstance) error {
+	data, err := json.Marshal(instance)
 	if err != nil {
-		return fmt.Errorf("marshal battle state: %w", err)
+		return fmt.Errorf("marshal scene instance: %w", err)
 	}
-	key := fmt.Sprintf("battle_state:%s", sceneID.String())
+
+	key := fmt.Sprintf("scene_instance:%s", instance.ID.String())
 	return c.client.Set(ctx, key, data, 24*time.Hour).Err()
 }
 
-func (c *RedisCache) GetCachedBattleState(ctx context.Context, sceneID uuid.UUID) (*models.BattleState, error) {
-	key := fmt.Sprintf("battle_state:%s", sceneID.String())
+func (c *RedisCache) GetCachedSceneInstance(ctx context.Context, instanceID uuid.UUID) (*models.SceneInstance, error) {
+	key := fmt.Sprintf("scene_instance:%s", instanceID.String())
+
 	data, err := c.client.Get(ctx, key).Bytes()
 	if err == redis.Nil {
 		return nil, nil
 	}
 	if err != nil {
-		return nil, fmt.Errorf("get cached battle state: %w", err)
+		return nil, fmt.Errorf("get cached instance: %w", err)
 	}
 
-	var state models.BattleState
-	if err := json.Unmarshal(data, &state); err != nil {
-		return nil, fmt.Errorf("unmarshal battle state: %w", err)
+	var inst models.SceneInstance
+	if err := json.Unmarshal(data, &inst); err != nil {
+		return nil, fmt.Errorf("unmarshal cached instance: %w", err)
 	}
-	return &state, nil
+
+	return &inst, nil
 }
 
-func (c *RedisCache) DeleteCachedBattleState(ctx context.Context, sceneID uuid.UUID) error {
-	key := fmt.Sprintf("battle_state:%s", sceneID.String())
+func (c *RedisCache) DeleteCachedSceneInstance(ctx context.Context, instanceID uuid.UUID) error {
+	key := fmt.Sprintf("scene_instance:%s", instanceID.String())
+	return c.client.Del(ctx, key).Err()
+}
+
+// SceneTemplate cache
+//
+// При активации боя шаблон подгружается из Postgres
+func (c *RedisCache) CacheSceneTemplate(ctx context.Context, tmpl *models.SceneTemplate) error {
+	data, err := json.Marshal(tmpl)
+	if err != nil {
+		return fmt.Errorf("marshal scene template: %w", err)
+	}
+
+	key := fmt.Sprintf("scene_template:%s", tmpl.ID.String())
+	return c.client.Set(ctx, key, data, 48*time.Hour).Err()
+}
+
+func (c *RedisCache) GetCachedSceneTemplate(ctx context.Context, templateID uuid.UUID) (*models.SceneTemplate, error) {
+	key := fmt.Sprintf("scene_template:%s", templateID.String())
+
+	data, err := c.client.Get(ctx, key).Bytes()
+	if err == redis.Nil {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("get cached template: %w", err)
+	}
+
+	var tmpl models.SceneTemplate
+	if err := json.Unmarshal(data, &tmpl); err != nil {
+		return nil, fmt.Errorf("unmarshal cached template: %w", err)
+	}
+
+	return &tmpl, nil
+}
+
+// Быстрые действия или оповещения между ходами.
+func (c *RedisCache) CacheTurnBuffer(ctx context.Context, instanceID uuid.UUID, data any) error {
+	serialized, err := json.Marshal(data)
+	if err != nil {
+		return fmt.Errorf("marshal turn buffer: %w", err)
+	}
+
+	key := fmt.Sprintf("turn_buffer:%s", instanceID.String())
+	return c.client.Set(ctx, key, serialized, 5*time.Minute).Err()
+}
+
+func (c *RedisCache) GetTurnBuffer(ctx context.Context, instanceID uuid.UUID, dest any) error {
+	key := fmt.Sprintf("turn_buffer:%s", instanceID.String())
+
+	data, err := c.client.Get(ctx, key).Bytes()
+	if err == redis.Nil {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("get turn buffer: %w", err)
+	}
+
+	if err := json.Unmarshal(data, dest); err != nil {
+		return fmt.Errorf("unmarshal turn buffer: %w", err)
+	}
+
+	return nil
+}
+
+func (c *RedisCache) ClearTurnBuffer(ctx context.Context, instanceID uuid.UUID) error {
+	key := fmt.Sprintf("turn_buffer:%s", instanceID.String())
 	return c.client.Del(ctx, key).Err()
 }
 

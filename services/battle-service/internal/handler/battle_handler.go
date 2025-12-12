@@ -1,128 +1,44 @@
 package handler
 
 import (
-	"battle-service/internal/clients"
-	"battle-service/internal/dto"
 	"battle-service/internal/service"
-	"context"
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 	"net/http"
 )
 
 type BattleHandler struct {
-	BattleService *service.BattleService
-	gateway       clients.GatewayClient
+	service  *service.BattleService
+	instServ *service.InstanceService
 }
 
-func NewBattleHandler(battleService *service.BattleService, gateway clients.GatewayClient) *BattleHandler {
-	return &BattleHandler{
-		BattleService: battleService,
-		gateway:       gateway,
-	}
+func NewBattleHandler(s *service.BattleService, i *service.InstanceService) *BattleHandler {
+	return &BattleHandler{service: s, instServ: i}
 }
 
-func (h *BattleHandler) StartBattle(c *gin.Context) {
-	userID, err := uuid.Parse(c.GetString("user_id"))
-	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid user ID"})
-		return
-	}
-	sceneID, err := uuid.Parse(c.Param("id"))
-	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid scene ID"})
+func (h *BattleHandler) SaveResult(c *gin.Context) {
+	userID, ok := GetUserID(c)
+	if !ok {
 		return
 	}
 
-	var req dto.BattleStartDTO
-	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid request body"})
+	instID, err := uuid.Parse(c.Param("instanceID"))
+	if err != nil {
+		RespondError(c, http.StatusBadRequest, err)
 		return
 	}
 
-	battleState, err := h.BattleService.StartBattle(c, sceneID, &req, userID)
+	instance, err := h.instServ.GetSceneInstance(c.Request.Context(), instID)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Server error"})
+		RespondError(c, http.StatusInternalServerError, err)
 		return
 	}
 
-	c.JSON(http.StatusOK, battleState)
-}
-
-func (h *BattleHandler) GetBattle(c *gin.Context) {
-	userID, err := uuid.Parse(c.GetString("user_id"))
+	result, err := h.service.SaveCombatResult(c.Request.Context(), instance, userID)
 	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid user ID"})
-		return
-	}
-	sceneID, err := uuid.Parse(c.Param("id"))
-	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid scene ID"})
+		RespondError(c, http.StatusInternalServerError, err)
 		return
 	}
 
-	battleState, err := h.BattleService.GetBattleState(c, sceneID, userID)
-	if err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "Battle not found"})
-		return
-	}
-	c.JSON(http.StatusOK, battleState)
-}
-
-func (h *BattleHandler) NextTurn(c *gin.Context) {
-	userID, err := uuid.Parse(c.GetString("user_id"))
-	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid user ID"})
-		return
-	}
-	sceneID, err := uuid.Parse(c.Param("id"))
-	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid scene ID"})
-		return
-	}
-
-	battleState, err := h.BattleService.NextTurn(c, sceneID, userID)
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Server error"})
-		return
-	}
-	c.JSON(http.StatusOK, battleState)
-}
-
-func (h *BattleHandler) PauseBattle(c *gin.Context) {
-	userID, err := uuid.Parse(c.GetString("user_id"))
-	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid user ID"})
-		return
-	}
-	sceneID, err := uuid.Parse(c.Param("id"))
-	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid scene ID"})
-		return
-	}
-
-	if err := h.BattleService.PauseBattle(context.Background(), sceneID, userID); err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Server error"})
-		return
-	}
-	c.JSON(http.StatusOK, gin.H{"message": "Battle paused"})
-}
-
-func (h *BattleHandler) EndBattle(c *gin.Context) {
-	userID, err := uuid.Parse(c.GetString("user_id"))
-	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid user ID"})
-		return
-	}
-	sceneID, err := uuid.Parse(c.Param("id"))
-	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid scene ID"})
-		return
-	}
-
-	if err := h.BattleService.EndBattle(context.Background(), sceneID, userID); err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Server error"})
-		return
-	}
-	c.JSON(http.StatusOK, gin.H{"message": "Battle ended"})
+	RespondOK(c, result)
 }

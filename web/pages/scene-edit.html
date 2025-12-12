@@ -16,15 +16,42 @@
         .btn-primary { background:#4a148c; color:#fff; }
         .btn-success { background:#28a745; color:#fff; }
         .list-section { background:#1f1f1f; padding:10px; border-radius:8px; margin-top:10px; }
-        .list-item { display:flex; justify-content:space-between; padding:4px 0; }
-        .remove-btn { background:#dc3545; color:#fff; border:none; border-radius:4px; cursor:pointer; padding:2px 6px; }
+        .list-item { display:flex; justify-content:space-between; align-items:center; padding:6px 0; }
+        .monster-info { flex-grow:1; }
+        .remove-btn { background:#dc3545; color:#fff; border:none; border-radius:4px; cursor:pointer; padding:4px 8px; margin-left:10px; }
         .notification { position:fixed; top:20px; right:20px; padding:15px; border-radius:5px; color:white; z-index:1000; }
         .success { background:#28a745; }
         .error { background:#dc3545; }
         a.back-btn { display:inline-block; margin:10px 0; background:#4a148c; color:#fff; padding:8px 16px; border-radius:6px; text-decoration:none; }
         a.back-btn:hover { background:#7b1fa2; }
+
+        .quantity-box {
+            display:flex;
+            align-items:center;
+            gap:4px;
+            margin-left:15px;
+        }
+        .qty-btn {
+            width:28px;
+            height:28px;
+            border-radius:4px;
+            background:#333;
+            border:1px solid #555;
+            color:#fff;
+            cursor:pointer;
+        }
+        .qty-input {
+            width:50px;
+            text-align:center;
+            background:#1b1b1b;
+            border:1px solid #555;
+            border-radius:4px;
+            color:#fff;
+            padding:4px;
+        }
     </style>
 </head>
+
 <body>
 
 <header>
@@ -37,29 +64,24 @@
     <div class="form-section">
         <h2>Детали сцены</h2>
         <form id="scene-form">
-            <label for="sceneName">Название сцены</label>
+            <label>Название сцены</label>
             <input type="text" id="sceneName" required>
 
-            <label for="sceneDescription">Описание сцены</label>
+            <label>Описание сцены</label>
             <textarea id="sceneDescription" rows="3"></textarea>
 
-            <label for="sceneAccess">Доступность сцены</label>
+            <label>Доступность сцены</label>
             <select id="sceneAccess">
                 <option value="private">Приватная</option>
                 <option value="public">Публичная</option>
             </select>
 
-            <label>Игроки</label>
-            <div id="players-list" class="list-section"></div>
-            <input type="text" id="playerNameInput" placeholder="Имя игрока">
-            <div style="display:flex; align-items:center; margin-top:4px;">
-                <label for="playerInitiativeInput" style="margin-right:8px; min-width:70px;">Инициатива:</label>
-                <input type="number" id="playerInitiativeInput" placeholder="0" min="0" value="0" style="flex:1;">
-            </div>
-            <button type="button" class="btn-success" onclick="addPlayer()">Добавить игрока</button>
+            <label>Максимальное количество игроков</label>
+            <input type="number" id="maxPlayers" min="1" value="4">
 
             <label>Монстры</label>
             <div id="monster-list" class="list-section"></div>
+
             <select id="monsterSelect"></select>
             <button type="button" class="btn-success" onclick="addMonster()">Добавить монстра</button>
 
@@ -75,7 +97,6 @@
 
     let monsters = [];
     let selectedMonsters = [];
-    let players = [];
     let currentUserId = null;
 
     async function fetchCurrentUser() {
@@ -85,8 +106,7 @@
             const data = await res.json();
             currentUserId = data.userId;
         } catch(err) {
-            console.error(err);
-            showNotification('Ошибка получения пользователя','error');
+            showNotification('Ошибка получения пользователя', 'error');
         }
     }
 
@@ -105,7 +125,6 @@
             monsters = await res.json();
             renderMonsterSelect();
         } catch(err){
-            console.error(err);
             document.getElementById('monster-list').innerHTML = '<p style="color:red;">Не удалось загрузить монстров</p>';
         }
     }
@@ -120,13 +139,24 @@
 
     function renderSelectedMonsters() {
         const container = document.getElementById('monster-list');
+
         if (selectedMonsters.length === 0) {
             container.innerHTML = '<p>Монстры не добавлены</p>';
             return;
         }
-        container.innerHTML = selectedMonsters.map((m, i) => `
+
+        container.innerHTML = selectedMonsters.map((m, index) => `
             <div class="list-item">
-                <span>${i+1}. ${m.name} (HP:${m.maxHP}, AC:${m.ac})</span>
+                <div class="monster-info">
+                    ${index+1}. ${m.name} (HP:${m.maxHP}, AC:${m.ac})
+                </div>
+
+                <div class="quantity-box">
+                    <button class="qty-btn" onclick="changeQty('${m.instanceId}', -1)">−</button>
+                    <input class="qty-input" type="number" min="1" value="${m.count}" onchange="updateQty('${m.instanceId}', this.value)">
+                    <button class="qty-btn" onclick="changeQty('${m.instanceId}', 1)">+</button>
+                </div>
+
                 <button type="button" class="remove-btn" onclick="removeMonster('${m.instanceId}')">✕</button>
             </div>
         `).join('');
@@ -136,9 +166,16 @@
         const select = document.getElementById('monsterSelect');
         const id = select.value;
         if (!id) return;
+
         const monster = monsters.find(m => m.id === id);
         if (!monster) return;
-        const newInstance = {...monster, instanceId: crypto.randomUUID()};
+
+        const newInstance = {
+            ...monster,
+            instanceId: crypto.randomUUID(),
+            count: 1
+        };
+
         selectedMonsters.push(newInstance);
         renderSelectedMonsters();
     }
@@ -148,86 +185,66 @@
         renderSelectedMonsters();
     }
 
-    function renderPlayers(){
-        const container = document.getElementById('players-list');
-        if(players.length===0) container.innerHTML='<p>Игроки не добавлены</p>';
-        else container.innerHTML = players.map((p,i)=>`
-            <div class="list-item">
-                <span>${p.name} (Инициатива: ${p.initiative})</span>
-                <button type="button" class="remove-btn" onclick="removePlayer(${i})">✕</button>
-            </div>
-        `).join('');
+    function changeQty(instanceId, delta) {
+        const m = selectedMonsters.find(x => x.instanceId === instanceId);
+        if (!m) return;
+        m.count = Math.max(1, m.count + delta);
+        renderSelectedMonsters();
     }
 
-    function addPlayer(){
-        const input = document.getElementById('playerNameInput');
-        const initiativeInput = document.getElementById('playerInitiativeInput');
-        const name = input.value.trim();
-        const initiative = parseInt(initiativeInput.value)||0;
-        if(!name) return;
-        players.push({name, initiative});
-        input.value = '';
-        initiativeInput.value = 0;
-        renderPlayers();
+    function updateQty(instanceId, value) {
+        const m = selectedMonsters.find(x => x.instanceId === instanceId);
+        if (!m) return;
+        const v = parseInt(value);
+        m.count = isNaN(v) || v < 1 ? 1 : v;
+        renderSelectedMonsters();
     }
 
-    function removePlayer(index){
-        players.splice(index,1);
-        renderPlayers();
-    }
-
-    document.getElementById('scene-form').addEventListener('submit', async e=>{
+    document.getElementById('scene-form').addEventListener('submit', async e => {
         e.preventDefault();
+
         if (!currentUserId) {
-            showNotification('Не определён текущий пользователь','error');
+            showNotification('Не определён текущий пользователь', 'error');
             return;
         }
 
         const name = document.getElementById('sceneName').value.trim();
         const description = document.getElementById('sceneDescription').value.trim();
         const accessStatus = document.getElementById('sceneAccess').value;
+        const maxPlayers = parseInt(document.getElementById('maxPlayers').value);
 
-        if (!name) {
-            showNotification('Введите название сцены', 'error');
-            return;
-        }
-
-        if (players.length < 1) {
-            showNotification('Добавьте хотя бы одного героя', 'error');
-            return;
-        }
+        if (!name) return showNotification('Введите название сцены', 'error');
+        if (!maxPlayers || maxPlayers < 1) return showNotification('Введите корректное количество игроков', 'error');
 
         const payload = {
             name,
             description,
-            monsters: selectedMonsters.map(m => m.id),
-            players: players.map(p => ({
-                name: p.name,
-                initiative: p.initiative
-            })),
-            accessStatus
+            accessStatus,
+            maxPlayers,
+            monsters: selectedMonsters.map(m => ({
+                id: m.id,
+                count: m.count
+            }))
         };
 
-        try{
-            const res = await fetch(API_BASE_SCENES,{
-                method:'POST',
-                headers:{'Content-Type':'application/json'},
-                body:JSON.stringify(payload)
+        try {
+            const res = await fetch(API_BASE_SCENES, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
             });
-            if(!res.ok) throw new Error('Ошибка создания сцены');
+
+            if (!res.ok) throw new Error('Ошибка создания сцены');
+
             showNotification('Сцена создана!');
             document.getElementById('scene-form').reset();
             selectedMonsters = [];
-            players = [];
             renderSelectedMonsters();
-            renderPlayers();
-        }catch(err){
-            console.error(err);
-            showNotification('Ошибка при создании сцены','error');
+        } catch (err) {
+            showNotification('Ошибка при создании сцены', 'error');
         }
     });
 
-    // Инициализация
     fetchCurrentUser().then(fetchMonsters);
 </script>
 

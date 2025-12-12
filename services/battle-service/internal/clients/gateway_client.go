@@ -1,23 +1,22 @@
 package clients
 
 import (
-	"context"
+	"battle-service/pkg/models"
 	"encoding/json"
 	"fmt"
 	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
 	"io"
 	"net/http"
 	"net/url"
 	"path"
 	"strings"
 	"time"
-
-	"battle-service/pkg/models"
-	"github.com/google/uuid"
 )
 
 type GatewayClient interface {
-	GetUserIDFromSession(r *http.Request) (uuid.UUID, error)
+	ValidateSession(ctx *gin.Context) (uuid.UUID, error)
+
 	GetMonster(ctx *gin.Context, monsterID uuid.UUID) (*models.MonsterData, error)
 	GetAllMonsters(ctx *gin.Context) ([]*models.MonsterData, error)
 	SearchMonsters(ctx *gin.Context, query string) ([]*models.MonsterData, error)
@@ -43,12 +42,17 @@ func NewAPIGatewayClient(base string) (GatewayClient, error) {
 	}, nil
 }
 
-type validateSessionResponse struct {
+//
+//  AUTH VALIDATION
+//
+
+type sessionValidateResponse struct {
 	UserID string `json:"userId"`
 }
 
-func (c *APIGatewayClient) GetUserIDFromSession(r *http.Request) (uuid.UUID, error) {
-	cookie, err := r.Cookie("session_id")
+// ValidateSession — основной способ получить user_id.
+func (c *APIGatewayClient) ValidateSession(ctx *gin.Context) (uuid.UUID, error) {
+	sessionCookie, err := ctx.Request.Cookie("session_id")
 	if err != nil {
 		return uuid.Nil, fmt.Errorf("missing session cookie: %w", err)
 	}
@@ -56,34 +60,38 @@ func (c *APIGatewayClient) GetUserIDFromSession(r *http.Request) (uuid.UUID, err
 	u := *c.baseURL
 	u.Path = path.Join(u.Path, "/v1/auth/validate")
 
-	req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, u.String(), nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
 	if err != nil {
 		return uuid.Nil, err
 	}
-	req.AddCookie(cookie)
+	req.AddCookie(sessionCookie)
 
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
 		return uuid.Nil, err
 	}
-	defer resp.Body.Close()
+	defer func() { io.Copy(io.Discard, resp.Body); resp.Body.Close() }()
 
 	if resp.StatusCode != http.StatusOK {
 		return uuid.Nil, fmt.Errorf("gateway returned %d", resp.StatusCode)
 	}
 
-	var vr validateSessionResponse
-	if err := json.NewDecoder(resp.Body).Decode(&vr); err != nil {
+	var body sessionValidateResponse
+	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
 		return uuid.Nil, err
 	}
 
-	id, err := uuid.Parse(vr.UserID)
+	uid, err := uuid.Parse(body.UserID)
 	if err != nil {
-		return uuid.Nil, fmt.Errorf("invalid user id: %w", err)
+		return uuid.Nil, fmt.Errorf("invalid userId in gateway response: %w", err)
 	}
 
-	return id, nil
+	return uid, nil
 }
+
+//
+//  MONSTER CLIENT
+//
 
 type monsterResponse struct {
 	ID          string `json:"id"`
@@ -100,47 +108,36 @@ type monsterResponse struct {
 	Description string `json:"description"`
 }
 
-func (c *APIGatewayClient) GetMonster(gc *gin.Context, monsterID uuid.UUID) (*models.MonsterData, error) {
+func (c *APIGatewayClient) GetMonster(ctx *gin.Context, monsterID uuid.UUID) (*models.MonsterData, error) {
 	u := *c.baseURL
 	u.Path = path.Join(u.Path, "/v1/monsters/", monsterID.String())
 
-	req, err := http.NewRequestWithContext(gc.Request.Context(), http.MethodGet, u.String(), nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
 	if err != nil {
 		return nil, err
-	}
-
-	req.Header.Set("Accept", "application/json")
-
-	if userID, exists := gc.Get("user_id"); exists {
-		if uid, ok := userID.(string); ok && uid != "" {
-			req.Header.Set("X-User-ID", uid)
-		}
 	}
 
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("gateway request failed: %w", err)
 	}
-	defer func() {
-		io.Copy(io.Discard, resp.Body)
-		resp.Body.Close()
-	}()
+	defer func() { io.Copy(io.Discard, resp.Body); resp.Body.Close() }()
 
 	if resp.StatusCode == http.StatusNotFound {
 		return nil, fmt.Errorf("monster not found")
 	}
 	if resp.StatusCode >= 400 {
-		return nil, fmt.Errorf("gateway returned status %d", resp.StatusCode)
+		return nil, fmt.Errorf("gateway returned %d", resp.StatusCode)
 	}
 
 	var m monsterResponse
 	if err := json.NewDecoder(resp.Body).Decode(&m); err != nil {
-		return nil, fmt.Errorf("decode response: %w", err)
+		return nil, fmt.Errorf("decode monster: %w", err)
 	}
 
-	parsedID, _ := uuid.Parse(m.ID)
+	mid, _ := uuid.Parse(m.ID)
 	return &models.MonsterData{
-		ID:          parsedID,
+		ID:          mid,
 		Name:        m.Name,
 		MaxHP:       m.MaxHP,
 		AC:          m.AC,
@@ -163,10 +160,6 @@ func (c *APIGatewayClient) GetAllMonsters(ctx *gin.Context) ([]*models.MonsterDa
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("Accept", "application/json")
-	if userID, exists := ctx.Get("user_id"); exists {
-		req.Header.Set("X-User-ID", userID.(string))
-	}
 
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
@@ -175,19 +168,19 @@ func (c *APIGatewayClient) GetAllMonsters(ctx *gin.Context) ([]*models.MonsterDa
 	defer func() { io.Copy(io.Discard, resp.Body); resp.Body.Close() }()
 
 	if resp.StatusCode >= 400 {
-		return nil, fmt.Errorf("gateway returned status %d", resp.StatusCode)
+		return nil, fmt.Errorf("gateway returned %d", resp.StatusCode)
 	}
 
 	var list []monsterResponse
 	if err := json.NewDecoder(resp.Body).Decode(&list); err != nil {
-		return nil, fmt.Errorf("decode response: %w", err)
+		return nil, fmt.Errorf("decode monsters: %w", err)
 	}
 
 	out := make([]*models.MonsterData, 0, len(list))
 	for _, m := range list {
-		parsedID, _ := uuid.Parse(m.ID)
+		mid, _ := uuid.Parse(m.ID)
 		out = append(out, &models.MonsterData{
-			ID:          parsedID,
+			ID:          mid,
 			Name:        m.Name,
 			MaxHP:       m.MaxHP,
 			AC:          m.AC,
@@ -201,6 +194,7 @@ func (c *APIGatewayClient) GetAllMonsters(ctx *gin.Context) ([]*models.MonsterDa
 			Description: m.Description,
 		})
 	}
+
 	return out, nil
 }
 
@@ -209,10 +203,12 @@ func (c *APIGatewayClient) SearchMonsters(ctx *gin.Context, query string) ([]*mo
 	if err != nil {
 		return nil, err
 	}
-	q := strings.ToLower(strings.TrimSpace(query))
+
+	q := strings.ToLower(query)
 	if q == "" {
 		return all, nil
 	}
+
 	var out []*models.MonsterData
 	for _, m := range all {
 		if strings.Contains(strings.ToLower(m.Name), q) {
@@ -225,7 +221,7 @@ func (c *APIGatewayClient) SearchMonsters(ctx *gin.Context, query string) ([]*mo
 func (c *APIGatewayClient) ValidateMonster(ctx *gin.Context, monsterID uuid.UUID) (bool, error) {
 	_, err := c.GetMonster(ctx, monsterID)
 	if err != nil {
-		if strings.Contains(err.Error(), "not found") {
+		if err.Error() == "monster not found" {
 			return false, nil
 		}
 		return false, err

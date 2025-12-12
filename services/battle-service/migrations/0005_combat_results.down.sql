@@ -1,0 +1,2 @@
+ 
+DROP TABLE IF EXISTS combat_results CASCADE;

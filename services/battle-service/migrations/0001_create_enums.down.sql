@@ -1,0 +1,3 @@
+DROP TYPE IF EXISTS actor_status CASCADE;
+DROP TYPE IF EXISTS instance_status CASCADE;
+DROP TYPE IF EXISTS access_status CASCADE;
