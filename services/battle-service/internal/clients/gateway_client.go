@@ -2,9 +2,9 @@ package clients
 
 import (
 	"battle-service/pkg/models"
+	"context"
 	"encoding/json"
 	"fmt"
-	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 	"io"
 	"net/http"
@@ -15,12 +15,10 @@ import (
 )
 
 type GatewayClient interface {
-	ValidateSession(ctx *gin.Context) (uuid.UUID, error)
-
-	GetMonster(ctx *gin.Context, monsterID uuid.UUID) (*models.MonsterData, error)
-	GetAllMonsters(ctx *gin.Context) ([]*models.MonsterData, error)
-	SearchMonsters(ctx *gin.Context, query string) ([]*models.MonsterData, error)
-	ValidateMonster(ctx *gin.Context, monsterID uuid.UUID) (bool, error)
+	GetMonster(ctx context.Context, monsterID uuid.UUID) (*models.MonsterData, error)
+	GetAllMonsters(ctx context.Context) ([]*models.MonsterData, error)
+	SearchMonsters(ctx context.Context, query string) ([]*models.MonsterData, error)
+	ValidateMonster(ctx context.Context, monsterID uuid.UUID) (bool, error)
 }
 
 type APIGatewayClient struct {
@@ -43,53 +41,6 @@ func NewAPIGatewayClient(base string) (GatewayClient, error) {
 }
 
 //
-//  AUTH VALIDATION
-//
-
-type sessionValidateResponse struct {
-	UserID string `json:"userId"`
-}
-
-// ValidateSession — основной способ получить user_id.
-func (c *APIGatewayClient) ValidateSession(ctx *gin.Context) (uuid.UUID, error) {
-	sessionCookie, err := ctx.Request.Cookie("session_id")
-	if err != nil {
-		return uuid.Nil, fmt.Errorf("missing session cookie: %w", err)
-	}
-
-	u := *c.baseURL
-	u.Path = path.Join(u.Path, "/v1/auth/validate")
-
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
-	if err != nil {
-		return uuid.Nil, err
-	}
-	req.AddCookie(sessionCookie)
-
-	resp, err := c.httpClient.Do(req)
-	if err != nil {
-		return uuid.Nil, err
-	}
-	defer func() { io.Copy(io.Discard, resp.Body); resp.Body.Close() }()
-
-	if resp.StatusCode != http.StatusOK {
-		return uuid.Nil, fmt.Errorf("gateway returned %d", resp.StatusCode)
-	}
-
-	var body sessionValidateResponse
-	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
-		return uuid.Nil, err
-	}
-
-	uid, err := uuid.Parse(body.UserID)
-	if err != nil {
-		return uuid.Nil, fmt.Errorf("invalid userId in gateway response: %w", err)
-	}
-
-	return uid, nil
-}
-
-//
 //  MONSTER CLIENT
 //
 
@@ -108,7 +59,7 @@ type monsterResponse struct {
 	Description string `json:"description"`
 }
 
-func (c *APIGatewayClient) GetMonster(ctx *gin.Context, monsterID uuid.UUID) (*models.MonsterData, error) {
+func (c *APIGatewayClient) GetMonster(ctx context.Context, monsterID uuid.UUID) (*models.MonsterData, error) {
 	u := *c.baseURL
 	u.Path = path.Join(u.Path, "/v1/monsters/", monsterID.String())
 
@@ -152,7 +103,7 @@ func (c *APIGatewayClient) GetMonster(ctx *gin.Context, monsterID uuid.UUID) (*m
 	}, nil
 }
 
-func (c *APIGatewayClient) GetAllMonsters(ctx *gin.Context) ([]*models.MonsterData, error) {
+func (c *APIGatewayClient) GetAllMonsters(ctx context.Context) ([]*models.MonsterData, error) {
 	u := *c.baseURL
 	u.Path = path.Join(u.Path, "/v1/monsters")
 
@@ -198,7 +149,7 @@ func (c *APIGatewayClient) GetAllMonsters(ctx *gin.Context) ([]*models.MonsterDa
 	return out, nil
 }
 
-func (c *APIGatewayClient) SearchMonsters(ctx *gin.Context, query string) ([]*models.MonsterData, error) {
+func (c *APIGatewayClient) SearchMonsters(ctx context.Context, query string) ([]*models.MonsterData, error) {
 	all, err := c.GetAllMonsters(ctx)
 	if err != nil {
 		return nil, err
@@ -218,7 +169,7 @@ func (c *APIGatewayClient) SearchMonsters(ctx *gin.Context, query string) ([]*mo
 	return out, nil
 }
 
-func (c *APIGatewayClient) ValidateMonster(ctx *gin.Context, monsterID uuid.UUID) (bool, error) {
+func (c *APIGatewayClient) ValidateMonster(ctx context.Context, monsterID uuid.UUID) (bool, error) {
 	_, err := c.GetMonster(ctx, monsterID)
 	if err != nil {
 		if err.Error() == "monster not found" {

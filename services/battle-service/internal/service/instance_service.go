@@ -44,7 +44,7 @@ func (s *InstanceService) ActivateScene(ctx context.Context, input dto.ActivateS
 		}
 	}
 
-	if err := s.repo.CreateInstance(ctx, instance, userID); err != nil {
+	if err := s.repo.CreateSceneInstance(ctx, instance, userID); err != nil {
 		return nil, err
 	}
 
@@ -56,7 +56,7 @@ func (s *InstanceService) ActivateScene(ctx context.Context, input dto.ActivateS
 
 // Установка инициативы игроков и монстров
 func (s *InstanceService) SetInitiative(ctx context.Context, input dto.InitiativeDTO) error {
-	instance, err := s.repo.GetInstanceByID(ctx, uuid.MustParse(input.Actors[0].ID))
+	instance, err := s.repo.GetSceneInstanceByID(ctx, uuid.MustParse(input.Actors[0].ID))
 	if err != nil {
 		return err
 	}
@@ -77,7 +77,7 @@ func (s *InstanceService) SetInitiative(ctx context.Context, input dto.Initiativ
 	instance.TurnOrder = buildTurnOrder(instance.Players, instance.Monsters)
 	instance.UpdatedAt = time.Now()
 
-	if err := s.repo.UpdateInstance(ctx, instance); err != nil {
+	if err := s.repo.UpdateSceneInstance(ctx, instance); err != nil {
 		return err
 	}
 
@@ -93,7 +93,7 @@ func (s *InstanceService) GetSceneInstance(ctx context.Context, instanceID uuid.
 	if state != nil {
 		return state, nil
 	}
-	return s.repo.GetInstanceByID(ctx, instanceID)
+	return s.repo.GetSceneInstanceByID(ctx, instanceID)
 }
 
 // Обновление состояния конкретного актора (HP, статус, заметки)
@@ -132,7 +132,7 @@ func (s *InstanceService) UpdateActor(ctx context.Context, instanceID uuid.UUID,
 	}
 
 	instance.UpdatedAt = time.Now()
-	if err := s.repo.UpdateInstance(ctx, instance); err != nil {
+	if err := s.repo.UpdateSceneInstance(ctx, instance); err != nil {
 		return err
 	}
 
@@ -141,7 +141,7 @@ func (s *InstanceService) UpdateActor(ctx context.Context, instanceID uuid.UUID,
 
 func (s *InstanceService) UpdateInitiative(ctx context.Context, instanceID uuid.UUID, input dto.InitiativeDTO) error {
 	// Получаем экземпляр сцены
-	instance, err := s.repo.GetInstanceByID(ctx, instanceID)
+	instance, err := s.repo.GetSceneInstanceByID(ctx, instanceID)
 	if err != nil {
 		return fmt.Errorf("get instance: %w", err)
 	}
@@ -170,7 +170,7 @@ func (s *InstanceService) UpdateInitiative(ctx context.Context, instanceID uuid.
 	instance.UpdatedAt = time.Now()
 
 	// Сохраняем в репозиторий
-	if err := s.repo.UpdateInstance(ctx, instance); err != nil {
+	if err := s.repo.UpdateSceneInstance(ctx, instance); err != nil {
 		return fmt.Errorf("update instance: %w", err)
 	}
 
@@ -223,7 +223,7 @@ func (s *InstanceService) PauseScene(ctx context.Context, instanceID uuid.UUID) 
 		return fmt.Errorf("cache instance: %w", err)
 	}
 
-	if err := s.repo.UpdateInstance(ctx, inst); err != nil {
+	if err := s.repo.UpdateSceneInstance(ctx, inst); err != nil {
 		_ = s.cache.DeleteCachedSceneInstance(ctx, instanceID)
 		return fmt.Errorf("update instance in repo: %w", err)
 	}
@@ -232,7 +232,7 @@ func (s *InstanceService) PauseScene(ctx context.Context, instanceID uuid.UUID) 
 }
 
 // FinishScene завершает инстанс: помечает статус finished и вызывает финальную запись в БД.
-// Переносит состояние в БД (FinishInstance) и очищает кэш экземпляра.
+// Переносит состояние в БД (FinishSceneInstance) и очищает кэш экземпляра.
 func (s *InstanceService) FinishScene(ctx context.Context, instanceID uuid.UUID) error {
 	inst, err := s.loadInstance(ctx, instanceID)
 	if err != nil {
@@ -242,11 +242,11 @@ func (s *InstanceService) FinishScene(ctx context.Context, instanceID uuid.UUID)
 	inst.Status = models.InstanceFinished
 	inst.UpdatedAt = time.Now()
 
-	if err := s.repo.FinishInstance(ctx, instanceID); err != nil {
+	if err := s.repo.FinishSceneInstance(ctx, instanceID); err != nil {
 		return fmt.Errorf("finish instance in repo: %w", err)
 	}
 
-	if err := s.repo.UpdateInstance(ctx, inst); err != nil {
+	if err := s.repo.UpdateSceneInstance(ctx, inst); err != nil {
 		return fmt.Errorf("update instance after finish: %w", err)
 	}
 
@@ -290,7 +290,7 @@ func (s *InstanceService) loadInstance(ctx context.Context, id uuid.UUID) (*mode
 	}
 
 	if inst == nil {
-		inst, err = s.repo.GetInstanceByID(ctx, id)
+		inst, err = s.repo.GetSceneInstanceByID(ctx, id)
 		if err != nil {
 			return nil, fmt.Errorf("repo error: %w", err)
 		}
@@ -307,7 +307,7 @@ func (s *InstanceService) saveInstance(ctx context.Context, inst *models.SceneIn
 	if err := s.cache.CacheSceneInstance(ctx, inst); err != nil {
 		return fmt.Errorf("cache save error: %w", err)
 	}
-	if err := s.repo.UpdateInstance(ctx, inst); err != nil {
+	if err := s.repo.UpdateSceneInstance(ctx, inst); err != nil {
 		return fmt.Errorf("db save error: %w", err)
 	}
 	return nil

@@ -19,8 +19,8 @@ func NewPostgresSceneInstanceRepository(db *sql.DB) *PostgresSceneInstanceReposi
 	return &PostgresSceneInstanceRepository{db: db}
 }
 
-// CreateInstance — создание SceneInstance
-func (r *PostgresSceneInstanceRepository) CreateInstance(ctx context.Context, inst *models.SceneInstance, userId uuid.UUID) error {
+// CreateSceneInstance - создание SceneInstance
+func (r *PostgresSceneInstanceRepository) CreateSceneInstance(ctx context.Context, inst *models.SceneInstance, userId uuid.UUID) error {
 
 	playersJSON, err := json.Marshal(inst.Players)
 	if err != nil {
@@ -59,8 +59,8 @@ func (r *PostgresSceneInstanceRepository) CreateInstance(ctx context.Context, in
 	return nil
 }
 
-// GetInstanceByID
-func (r *PostgresSceneInstanceRepository) GetInstanceByID(ctx context.Context, instanceID uuid.UUID) (*models.SceneInstance, error) {
+// GetSceneInstanceByID
+func (r *PostgresSceneInstanceRepository) GetSceneInstanceByID(ctx context.Context, instanceID uuid.UUID) (*models.SceneInstance, error) {
 
 	row := r.db.QueryRowContext(ctx, `
 		SELECT id, template_id, players, monsters,
@@ -157,8 +157,8 @@ func (r *PostgresSceneInstanceRepository) GetInstanceByActorID(ctx context.Conte
 	return &instance, nil
 }
 
-// UpdateInstance — обновление JSON полей после изменения актора
-func (r *PostgresSceneInstanceRepository) UpdateInstance(ctx context.Context, inst *models.SceneInstance) error {
+// UpdateSceneInstance - обновление JSON полей после изменения актора
+func (r *PostgresSceneInstanceRepository) UpdateSceneInstance(ctx context.Context, inst *models.SceneInstance) error {
 
 	playersJSON, err1 := json.Marshal(inst.Players)
 	if err1 != nil {
@@ -198,8 +198,8 @@ func (r *PostgresSceneInstanceRepository) UpdateInstance(ctx context.Context, in
 	return nil
 }
 
-// FinishInstance — завершение боя
-func (r *PostgresSceneInstanceRepository) FinishInstance(ctx context.Context, instanceID uuid.UUID) error {
+// FinishSceneInstance - завершение боя
+func (r *PostgresSceneInstanceRepository) FinishSceneInstance(ctx context.Context, instanceID uuid.UUID) error {
 
 	_, err := r.db.ExecContext(ctx,
 		`UPDATE scene_instances
@@ -216,7 +216,7 @@ func (r *PostgresSceneInstanceRepository) FinishInstance(ctx context.Context, in
 	return nil
 }
 
-// DeleteInstance — на случай if rollback/ошибок
+// DeleteInstance - на случай if rollback/ошибок
 func (r *PostgresSceneInstanceRepository) DeleteInstance(ctx context.Context, instanceID uuid.UUID) error {
 
 	_, err := r.db.ExecContext(ctx,

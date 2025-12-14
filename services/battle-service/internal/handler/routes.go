@@ -4,6 +4,15 @@ import "github.com/gin-gonic/gin"
 
 // SetupRoutes регистрирует все маршруты для BattleService и SceneService
 func SetupRoutes(r *gin.RouterGroup, h *Handlers) {
+
+	// ---------- Monsters  ----------
+	monsters := r.Group("/monsters")
+	{
+		monsters.GET("/", h.Monster.GetMonsters)
+		monsters.GET("/search", h.Monster.SearchMonsters)
+		monsters.GET("/:id", h.Monster.GetMonster)
+	}
+
 	// --- Scene Templates ---
 	templates := r.Group("/templates")
 	{
@@ -23,6 +32,9 @@ func SetupRoutes(r *gin.RouterGroup, h *Handlers) {
 		instances.PATCH("/:instanceID/actor", h.SceneInstance.UpdateActor)
 		instances.PATCH("/:instanceID/initiative", h.SceneInstance.SetInitiative)
 		instances.POST("/:instanceID/next-turn", h.SceneInstance.NextTurn)
+		instances.POST("/:instanceID/pause", h.SceneInstance.PauseScene)
+		instances.POST("/:instanceID/finish", h.SceneInstance.FinishScene)
+
 	}
 
 	// --- Battle ---

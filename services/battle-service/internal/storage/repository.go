@@ -21,10 +21,8 @@ type Repository interface {
 	GetSceneInstanceByID(ctx context.Context, id uuid.UUID, userID uuid.UUID) (*models.SceneInstance, error)
 	GetInstanceByActorID(ctx context.Context, actorID string) (*models.SceneInstance, error)
 	FinishSceneInstance(ctx context.Context, id uuid.UUID, userID uuid.UUID) error
-	SaveInstanceState(ctx context.Context, instanceID uuid.UUID, state *models.SceneInstance) error
-	UpdateInstance(ctx context.Context, inst *models.SceneInstance) error
-	GetInstanceState(ctx context.Context, instanceID uuid.UUID) (*models.SceneInstance, error)
-	DeleteInstanceState(ctx context.Context, instanceID uuid.UUID) error
+	UpdateSceneInstance(ctx context.Context, inst *models.SceneInstance) error
+	DeleteInstance(ctx context.Context, instanceID uuid.UUID) error
 
 	SaveCombatResult(ctx context.Context, result *models.CombatResult) error
 	GetCombatResult(ctx context.Context, resultID uuid.UUID, userID uuid.UUID) (*models.CombatResult, error)

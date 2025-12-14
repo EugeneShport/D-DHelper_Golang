@@ -7,17 +7,17 @@ import (
 )
 
 func GetUserID(c *gin.Context) (uuid.UUID, bool) {
-	uid := c.GetString("user_id")
-	if uid == "" {
-		c.JSON(http.StatusUnauthorized, gin.H{"error": "user_id missing in context"})
+	raw := c.GetHeader("X-User-Id")
+	if raw == "" {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "user id missing in context"})
 		return uuid.Nil, false
 	}
-	id, err := uuid.Parse(uid)
+	uid, err := uuid.Parse(raw)
 	if err != nil {
-		c.JSON(http.StatusUnauthorized, gin.H{"error": "invalid user_id"})
+		RespondError(c, http.StatusUnauthorized, err)
 		return uuid.Nil, false
 	}
-	return id, true
+	return uid, true
 }
 
 func RespondError(c *gin.Context, status int, err error) {

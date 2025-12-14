@@ -103,3 +103,33 @@ func (h *SceneInstanceHandler) NextTurn(c *gin.Context) {
 
 	RespondOK(c, gin.H{"turn_advanced": true})
 }
+
+func (h *SceneInstanceHandler) PauseScene(c *gin.Context) {
+	instID, err := uuid.Parse(c.Param("instanceID"))
+	if err != nil {
+		RespondError(c, http.StatusBadRequest, err)
+		return
+	}
+
+	if err := h.service.PauseScene(c.Request.Context(), instID); err != nil {
+		RespondError(c, http.StatusInternalServerError, err)
+		return
+	}
+
+	RespondOK(c, gin.H{"paused": true})
+}
+
+func (h *SceneInstanceHandler) FinishScene(c *gin.Context) {
+	instID, err := uuid.Parse(c.Param("instanceID"))
+	if err != nil {
+		RespondError(c, http.StatusBadRequest, err)
+		return
+	}
+
+	if err := h.service.FinishScene(c.Request.Context(), instID); err != nil {
+		RespondError(c, http.StatusInternalServerError, err)
+		return
+	}
+
+	RespondOK(c, gin.H{"finish": true})
+}
