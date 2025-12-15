@@ -101,6 +101,9 @@ func main() {
 	r.Use(middleware.GinPrometheus())
 	r.Use(middleware.SetUserContext())
 
+	r.RedirectTrailingSlash = false
+	r.RedirectFixedPath = false
+
 	// метрика: стандартные метрики Go и процесса
 	// Prometheus метрики
 	reg := prometheus.NewRegistry()

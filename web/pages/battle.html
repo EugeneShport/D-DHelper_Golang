@@ -77,11 +77,9 @@
         }
     }
 
-    // Отрисовка участников
     function renderParticipants() {
         const container = document.getElementById('participants-list');
         container.innerHTML = '';
-        // Сортируем по инициативе (убывание)
         participants.sort((a,b) => b.initiativeOrder - a.initiativeOrder);
 
         participants.forEach((p, index) => {
@@ -106,7 +104,6 @@
             container.appendChild(div);
         });
 
-        // Добавляем обработку изменения HP
         document.querySelectorAll('.hp-input').forEach(input => {
             input.addEventListener('change', async (e) => {
                 const participantId = e.target.dataset.id;
@@ -131,7 +128,6 @@
         });
     }
 
-    // Переход к следующему ходу
     document.getElementById('next-turn-btn').addEventListener('click', async () => {
         try {
             const res = await fetch(`/api/v1/scenes/${sceneId}/next-turn`, { method:'POST' });

@@ -3,6 +3,7 @@ package handler
 import (
 	"battle-service/internal/dto"
 	"battle-service/internal/service"
+	"log"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
@@ -125,20 +126,31 @@ func (h *SceneInstanceHandler) FinishScene(c *gin.Context) {
 func (h *SceneInstanceHandler) Activate(c *gin.Context) {
 	userID, ok := GetUserID(c)
 	if !ok {
+		log.Println("Activate: no userID in context")
 		return
 	}
+	log.Println("Activate: userID =", userID)
 
-	templateID, err := uuid.Parse(c.Param("templateID"))
+	templateIDStr := c.Param("templateID")
+	log.Println("Activate: templateID param =", templateIDStr)
+	templateID, err := uuid.Parse(templateIDStr)
 	if err != nil {
 		RespondError(c, http.StatusBadRequest, err)
+		log.Println("Activate: invalid templateID:", err)
 		return
 	}
 
 	var input dto.ActivateSceneDTO
 	if err := c.ShouldBindJSON(&input); err != nil {
 		RespondError(c, http.StatusBadRequest, err)
+		log.Println("Activate: error binding JSON:", err)
+		// для дебага можно даже вывести body
+		body, _ := c.GetRawData()
+		log.Println("Activate: raw body =", string(body))
 		return
 	}
+
+	log.Println("Activate: input DTO =", input)
 
 	instanceID, err := h.service.ActivateScene(
 		c.Request.Context(),
@@ -148,8 +160,10 @@ func (h *SceneInstanceHandler) Activate(c *gin.Context) {
 	)
 	if err != nil {
 		RespondError(c, http.StatusInternalServerError, err)
+		log.Println("Activate: error activating scene:", err)
 		return
 	}
 
+	log.Println("Activate: scene instance created, ID =", instanceID)
 	RespondOK(c, gin.H{"instanceId": instanceID})
 }

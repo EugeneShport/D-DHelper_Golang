@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Список сцен</title>
+    <title>Список шаблонов сцен</title>
     <style>
         body { margin:0; font-family:'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background:#1b1b1b; color:#f0f0f0; }
         header { text-align:center; padding:20px; background:#2c2c2c; box-shadow:0 2px 10px rgba(0,0,0,0.3); }
@@ -35,7 +35,7 @@
     <a href="/pages/home.html" class="back-btn">← На главную</a>
 
     <div id="scenes-list">
-        <p>Загрузка сцен...</p>
+        <p>Загрузка шаблонов сцен...</p>
     </div>
 
     <div style="margin-top:14px;">
@@ -45,7 +45,7 @@
 </div>
 
 <script>
-    const API_BASE = '/api/v1/scenes';
+    const API_BASE = '/api/v1/templates/';
     let scenes = [];
 
     function showNotification(message, type='success'){
@@ -68,48 +68,60 @@
             renderScenes();
         }catch(err){
             console.error(err);
-            document.getElementById('scenes-list').innerHTML = '<p style="color:red;">Не удалось загрузить сцены</p>';
+            document.getElementById('scenes-list').innerHTML = '<p style="color:red;">Не удалось загрузить шаблоны сцен</p>';
         }
     }
 
     function renderScenes(){
         const container = document.getElementById('scenes-list');
-        if(scenes.length === 0){
+
+        if (!scenes.length) {
             container.innerHTML = '<p>Сцен не найдено</p>';
             return;
         }
 
         container.innerHTML = scenes.map(s => `
-            <div class="scene-card">
-                <h3>
-                    <a href="/pages/scene-edit.html?id=${s.id}" class="btn-primary" style="display:inline-block;">
-                        ${s.name}
-                    </a>
-                </h3>
-                <div class="scene-meta">
-                    Игроков: ${s.playerCount} | Раунд: ${s.roundNumber} | Опыт: ${s.experience}
-                </div>
-                <p>Статус: <span class="tag">${s.status}</span></p>
-                ${s.description ? `<p>${s.description}</p>` : ''}
-                <div class="scene-actions">
-                    <button class="btn-success" onclick="startBattle('${s.id}')">Начать бой</button>
-                </div>
+        <div class="scene-card">
+            <h3>${s.name}</h3>
+
+            <div class="scene-meta">
+                Игроков: ${s.maxPlayers} |
+                Доступ: <span class="tag">${s.accessStatus}</span>
             </div>
-        `).join('');
+
+            ${s.description ? `<p>${s.description}</p>` : ''}
+
+            <div class="scene-actions">
+                <button class="btn-success" onclick="activateScene('${s.id}')">
+                    Запустить сцену
+                </button>
+            </div>
+        </div>
+    `).join('');
     }
 
-    async function startBattle(id){
-        if(!confirm('Начать бой в этой сцене?')) return;
-        try{
-            const res = await fetch(`${API_BASE}/${id}/start`, { method:'POST' });
-            if(!res.ok) throw new Error('Ошибка');
-            showNotification('Бой начат!');
-            window.location.href = `/pages/battle.html?id=${id}`;
-        }catch(err){
+
+    async function activateScene(templateId){
+        if (!confirm('Запустить сцену?')) return;
+
+        try {
+            const res = await fetch(
+                `/api/v1/templates/${templateId}/activate`,
+                { method: 'POST' }
+            );
+
+            if (!res.ok) throw new Error();
+
+            const instance = await res.json();
+
+            showNotification('Сцена запущена');
+            window.location.href = `/pages/battle.html?id=${instance.id}`;
+        } catch (err) {
             console.error(err);
-            showNotification('Ошибка запуска боя', 'error');
+            showNotification('Ошибка запуска сцены', 'error');
         }
     }
+
 </script>
 
 </body>
