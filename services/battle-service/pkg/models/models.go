@@ -65,7 +65,7 @@ type SceneTemplateMonster struct {
 	Cha         int       `json:"cha" db:"cha"`
 	Experience  int       `json:"experience" db:"experience"`
 	Description string    `json:"description" db:"description"`
-	Count       int       `db:"count"` // Количество экземпляров при активации
+	Count       int       `json:"count" db:"count"`
 }
 
 // -----------

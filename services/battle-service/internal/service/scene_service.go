@@ -1,6 +1,7 @@
 package service
 
 import (
+	"battle-service/internal/clients"
 	"battle-service/internal/dto"
 	"battle-service/internal/storage"
 	"battle-service/pkg/models"
@@ -11,11 +12,12 @@ import (
 )
 
 type SceneService struct {
-	repo storage.SceneRepoInterface
+	repo    storage.SceneRepoInterface
+	gateway clients.GatewayClient
 }
 
-func NewSceneService(repo storage.SceneRepoInterface) *SceneService {
-	return &SceneService{repo: repo}
+func NewSceneService(repo storage.SceneRepoInterface, gateway clients.GatewayClient) *SceneService {
+	return &SceneService{repo: repo, gateway: gateway}
 }
 
 // Создание шаблона сцены
@@ -31,29 +33,41 @@ func (s *SceneService) CreateSceneTemplate(ctx context.Context, input dto.Create
 		UpdatedAt:    time.Now(),
 	}
 
-	monsters := make([]models.SceneTemplateMonster, len(input.Monsters))
-	for i, m := range input.Monsters {
-		monsters[i] = models.SceneTemplateMonster{
+	monsters := make([]models.SceneTemplateMonster, 0, len(input.Monsters))
+
+	for _, m := range input.Monsters {
+		monster, err := s.gateway.GetMonster(ctx, m.MonsterID)
+		if err != nil {
+			return nil, err
+		}
+
+		count := m.Count
+		if count <= 0 {
+			count = 1
+		}
+
+		monsters = append(monsters, models.SceneTemplateMonster{
 			ID:          uuid.New(),
 			TemplateID:  template.ID,
-			Name:        m.Name,
-			MaxHP:       m.MaxHP,
-			AC:          m.AC,
-			Str:         m.Str,
-			Dex:         m.Dex,
-			Con:         m.Con,
-			Int:         m.Int,
-			Wis:         m.Wis,
-			Cha:         m.Cha,
-			Experience:  m.Experience,
-			Description: m.Description,
-			Count:       1,
-		}
+			Name:        monster.Name,
+			MaxHP:       monster.MaxHP,
+			AC:          monster.AC,
+			Str:         monster.Str,
+			Dex:         monster.Dex,
+			Con:         monster.Con,
+			Int:         monster.Int,
+			Wis:         monster.Wis,
+			Cha:         monster.Cha,
+			Experience:  monster.Experience,
+			Description: monster.Description,
+			Count:       count,
+		})
 	}
 
 	if err := s.repo.CreateSceneTemplate(ctx, template, monsters); err != nil {
 		return nil, err
 	}
+
 	return template, nil
 }
 

@@ -105,17 +105,18 @@
         if (!confirm('Запустить сцену?')) return;
 
         try {
-            const res = await fetch(
-                `/api/v1/templates/${templateId}/activate`,
-                { method: 'POST' }
-            );
+            const res = await fetch(`/api/v1/templates/${templateId}/activate`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({})
+            });
 
             if (!res.ok) throw new Error();
 
             const instance = await res.json();
 
             showNotification('Сцена запущена');
-            window.location.href = `/pages/battle.html?id=${instance.id}`;
+            window.location.href = `/pages/scene-init.html?id=${instance.instanceId}`;
         } catch (err) {
             console.error(err);
             showNotification('Ошибка запуска сцены', 'error');

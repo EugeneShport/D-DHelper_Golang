@@ -21,23 +21,11 @@ type SceneTemplateDTO struct {
 
 // CreateSceneTemplateDTO — создание сцены
 type CreateSceneTemplateDTO struct {
-	Name         string              `json:"name" binding:"required"`
-	Description  string              `json:"description"`
-	MaxPlayers   int                 `json:"maxPlayers" binding:"required"`
-	AccessStatus models.AccessStatus `json:"accessStatus"`
-	Monsters     []struct {
-		Name        string `json:"name"`
-		MaxHP       int    `json:"maxHP"`
-		AC          int    `json:"ac"`
-		Str         int    `json:"str"`
-		Dex         int    `json:"dex"`
-		Con         int    `json:"con"`
-		Int         int    `json:"int"`
-		Wis         int    `json:"wis"`
-		Cha         int    `json:"cha"`
-		Experience  int    `json:"experience"`
-		Description string `json:"description"`
-	} `json:"monsters" binding:"required"`
+	Name         string                          `json:"name" binding:"required"`
+	Description  string                          `json:"description"`
+	MaxPlayers   int                             `json:"maxPlayers" binding:"required"`
+	AccessStatus models.AccessStatus             `json:"accessStatus"`
+	Monsters     []CreateSceneTemplateMonsterDTO `json:"monsters" binding:"required"`
 }
 
 // SceneTemplateUpdateDTO — обновление сцены
@@ -46,6 +34,11 @@ type SceneTemplateUpdateDTO struct {
 	Description  *string              `json:"description"`
 	MaxPlayers   *int                 `json:"maxPlayers"`
 	AccessStatus *models.AccessStatus `json:"accessStatus"`
+}
+
+type CreateSceneTemplateMonsterDTO struct {
+	MonsterID uuid.UUID `json:"id" binding:"required"`
+	Count     int       `json:"count" binding:"required,min=1"`
 }
 
 // ActivateSceneDTO Активация сцены (создание Instance)

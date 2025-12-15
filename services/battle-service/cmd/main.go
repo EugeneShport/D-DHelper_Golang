@@ -82,7 +82,7 @@ func main() {
 
 	instanceService := service.NewInstanceService(instanceRepo, combatRepo, sceneRepo, cache)
 	battleService := service.NewBattleService(instanceRepo, combatRepo, cache, gwClient)
-	sceneService := service.NewSceneService(sceneRepo)
+	sceneService := service.NewSceneService(sceneRepo, gwClient)
 
 	sceneHandler := handler.NewSceneTemplateHandler(sceneService)
 

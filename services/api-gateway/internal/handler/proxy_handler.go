@@ -1,6 +1,8 @@
 package handler
 
 import (
+	"bytes"
+	"io"
 	"log"
 	"net/http"
 	"net/http/httputil"
@@ -23,6 +25,25 @@ func ProxyTo(serviceURL string) gin.HandlerFunc {
 		if userID, exists := c.Get("user_id"); exists {
 			c.Request.Header.Set("X-User-ID", userID.(string))
 		}
+
+		if c.Request.Body != nil {
+			bodyBytes, err := io.ReadAll(c.Request.Body)
+			if err != nil {
+				log.Println("Proxy: error reading body:", err)
+				c.AbortWithStatus(http.StatusBadRequest)
+				return
+			}
+			c.Request.Body = io.NopCloser(bytes.NewReader(bodyBytes))
+			proxy.Director = func(req *http.Request) {
+				req.URL.Scheme = target.Scheme
+				req.URL.Host = target.Host
+				req.URL.Path = c.Request.URL.Path
+				req.URL.RawQuery = c.Request.URL.RawQuery
+				req.Header = c.Request.Header
+				req.Body = io.NopCloser(bytes.NewReader(bodyBytes))
+			}
+		}
+
 		proxy.ServeHTTP(c.Writer, c.Request)
 	}
 }

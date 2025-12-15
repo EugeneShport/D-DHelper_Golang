@@ -11,7 +11,7 @@
         .battle-info { background:#2c2c2c; padding:15px; border-radius:12px; margin-bottom:20px; display:flex; justify-content:space-between; align-items:center; }
         .participants-section { background:#2c2c2c; padding:20px; border-radius:12px; }
         .list-section { background:#1f1f1f; padding:10px; border-radius:8px; margin-top:10px; }
-        .list-item { display:flex; justify-content:space-between; align-items:center; padding:4px 0; }
+        .list-item { display:flex; justify-content:space-between; align-items:center; padding:6px 0; border-bottom:1px solid #333; }
         .current-turn { font-weight:bold; color:#ff9800; }
         .btn { padding:6px 12px; border:none; border-radius:6px; cursor:pointer; background:#4a148c; color:#fff; transition:.2s; }
         .btn:hover { background:#7b1fa2; }
@@ -22,9 +22,9 @@
         a.back-btn:hover { background:#7b1fa2; }
         .participant-name { font-weight:bold; display:flex; align-items:center; }
         .participant-name img { width:30px; height:30px; border-radius:50%; margin-right:8px; }
-        .participant-info span { margin-right:10px; }
+        .participant-info span { margin-right:10px; display:flex; align-items:center; }
+        .participant-info input, .participant-info select { margin-left:4px; background:#1b1b1b; color:#f0f0f0; border:1px solid #444; border-radius:4px; padding:2px 4px; width:80px; }
         .highlight { background:#4a148c; border-radius:6px; padding:2px 6px; }
-        input.hp-input { width:60px; padding:2px 4px; border-radius:4px; border:1px solid #444; background:#1b1b1b; color:#f0f0f0; text-align:center; }
     </style>
 </head>
 <body>
@@ -37,8 +37,10 @@
     <a href="/pages/home.html" class="back-btn">← На главную</a>
 
     <div class="battle-info">
-        <div>Текущий тур: <span id="current-turn" class="current-turn">0</span></div>
+        <div>Сейчас ход: <span id="current-turn" class="current-turn">0</span></div>
         <button id="next-turn-btn" class="btn">Следующий ход</button>
+        <button id="pause-btn" class="btn">Пауза</button>
+        <button id="end-scene-btn" class="btn">Завершить сцену</button>
     </div>
 
     <div class="participants-section">
@@ -48,7 +50,7 @@
 </div>
 
 <script>
-    const sceneId = location.pathname.split("/").pop(); // ID сцены из URL
+    const sceneId = new URLSearchParams(location.search).get('id');
     let participants = [];
     let currentTurn = 0;
 
@@ -60,16 +62,15 @@
         setTimeout(() => notif.remove(), 3000);
     }
 
-    // Загрузка состояния битвы
     async function loadBattle() {
         try {
-            const res = await fetch(`/api/v1/scenes/${sceneId}/battle`);
+            const res = await fetch(`/api/v1/instances/${sceneId}/battle`);
             if (!res.ok) throw new Error('Ошибка загрузки битвы');
             const data = await res.json();
             participants = data.participants;
             currentTurn = data.currentTurnIndex;
             document.getElementById('scene-title').textContent = data.scene.name;
-            document.getElementById('current-turn').textContent = currentTurn;
+            document.getElementById('current-turn').textContent = participants[currentTurn].name;
             renderParticipants();
         } catch(err) {
             console.error(err);
@@ -88,62 +89,110 @@
             if(index === currentTurn) div.classList.add('highlight');
 
             const imgSrc = p.type === 'monster' ? '/static/image/monstr.png' : '/static/image/hero.jpeg';
-
             div.innerHTML = `
-            <div class="participant-name">
-                <img src="${imgSrc}" alt="${p.name}">
-                ${p.name} (${p.type})
-            </div>
-            <div class="participant-info">
-                <span>AC: ${p.ac}</span>
-                <span>Инициатива: ${p.initiativeOrder}</span>
-                <span>HP: <input type="number" class="hp-input" value="${p.currentHP}" min="0" data-id="${p.id}"></span>
-                ${p.statusEffects.length > 0 ? `<span>Эффекты: ${p.statusEffects.join(', ')}</span>` : ''}
-            </div>
-        `;
+                <div class="participant-name">
+                    <img src="${imgSrc}" alt="${p.name}">${p.name} (${p.type})
+                </div>
+                <div class="participant-info">
+                    <span>HP: <input type="number" class="hp-input" value="${p.currentHP}" min="0" data-id="${p.id}"></span>
+                    ${p.type === 'monster' ? `<span>AC: ${p.ac}</span>` : ''}
+                    <span>Статус:
+                        <select class="status-dropdown" data-id="${p.id}">
+                            <option value="active">Активен</option>
+                            <option value="injured">Ранен</option>
+                            <option value="unconscious">В бессознательном состоянии</option>
+                            <option value="paralyzed">Парализован</option>
+                            <option value="stunned">Оглушён</option>
+                            <option value="fearful">Испуган</option>
+                            <option value="dead">Мёртв</option>
+                            <option value="escaped">Сбежал</option>
+                        </select>
+                    </span>
+                    <span>Комментарий: <input type="text" class="comment-input" value="${p.comment}" data-id="${p.id}"></span>
+                </div>
+            `;
             container.appendChild(div);
         });
 
+        attachEventListeners();
+    }
+
+    function attachEventListeners() {
         document.querySelectorAll('.hp-input').forEach(input => {
-            input.addEventListener('change', async (e) => {
-                const participantId = e.target.dataset.id;
-                const newHP = parseInt(e.target.value);
-                if (isNaN(newHP) || newHP < 0) return;
+            input.addEventListener('change', async e => {
+                const id = e.target.dataset.id;
+                const hp = parseInt(e.target.value);
+                if(isNaN(hp) || hp < 0) return;
                 try {
-                    const res = await fetch(`/api/v1/participants/${participantId}/hp`, {
-                        method: 'PATCH',
-                        headers: {'Content-Type': 'application/json'},
-                        body: JSON.stringify({hp: newHP})
+                    await fetch(`/api/v1/participants/${id}/hp`, {
+                        method:'PATCH',
+                        headers:{'Content-Type':'application/json'},
+                        body: JSON.stringify({currentHP: hp})
                     });
-                    if (!res.ok) throw new Error('Ошибка обновления HP');
+                    const p = participants.find(x => x.id === id);
+                    if(p) p.currentHP = hp;
                     showNotification('HP обновлен', 'success');
-                    // Обновляем локально
-                    const participant = participants.find(p => p.id === participantId);
-                    if (participant) participant.currentHP = newHP;
-                } catch(err) {
-                    console.error(err);
-                    showNotification('Не удалось обновить HP', 'error');
-                }
+                } catch(err) { showNotification('Ошибка обновления HP','error'); }
+            });
+        });
+
+        document.querySelectorAll('.status-dropdown').forEach(sel => {
+            sel.addEventListener('change', async e => {
+                const id = e.target.dataset.id;
+                const status = e.target.value;
+                try {
+                    await fetch(`/api/v1/participants/${id}/status`, {
+                        method:'PATCH',
+                        headers:{'Content-Type':'application/json'},
+                        body: JSON.stringify({status})
+                    });
+                    const p = participants.find(x => x.id === id);
+                    if(p) p.status = status;
+                    showNotification('Статус обновлен', 'success');
+                } catch(err) { showNotification('Ошибка обновления статуса','error'); }
+            });
+        });
+
+        document.querySelectorAll('.comment-input').forEach(input => {
+            input.addEventListener('change', async e => {
+                const id = e.target.dataset.id;
+                const comment = e.target.value;
+                try {
+                    await fetch(`/api/v1/participants/${id}/comment`, {
+                        method:'PATCH',
+                        headers:{'Content-Type':'application/json'},
+                        body: JSON.stringify({comment})
+                    });
+                    const p = participants.find(x => x.id === id);
+                    if(p) p.comment = comment;
+                    showNotification('Комментарий обновлен', 'success');
+                } catch(err) { showNotification('Ошибка обновления комментария','error'); }
             });
         });
     }
 
     document.getElementById('next-turn-btn').addEventListener('click', async () => {
         try {
-            const res = await fetch(`/api/v1/scenes/${sceneId}/next-turn`, { method:'POST' });
-            if (!res.ok) throw new Error('Ошибка следующего хода');
+            const res = await fetch(`/api/v1/instances/${sceneId}/next-turn`, { method:'POST' });
             const data = await res.json();
             participants = data.participants;
             currentTurn = data.currentTurnIndex;
-            document.getElementById('current-turn').textContent = currentTurn;
+            document.getElementById('current-turn').textContent = participants[currentTurn].name;
             renderParticipants();
-        } catch(err) {
-            console.error(err);
-            showNotification('Не удалось выполнить следующий ход', 'error');
-        }
+        } catch(err) { showNotification('Не удалось выполнить следующий ход','error'); }
     });
 
-    // Инициализация страницы
+    document.getElementById('pause-btn').addEventListener('click', async () => {
+        await fetch(`/api/v1/instances/${sceneId}/snapshot`, { method:'POST' });
+        showNotification('Прогресс сохранен', 'success');
+    });
+
+    document.getElementById('end-scene-btn').addEventListener('click', async () => {
+        await fetch(`/api/v1/instances/${sceneId}/end`, { method:'POST' });
+        showNotification('Сцена завершена', 'success');
+        location.href='/pages/home.html';
+    });
+
     loadBattle();
 </script>
 

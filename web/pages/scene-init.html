@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Инициализация сцены</title>
+    <style>
+        body { margin:0; font-family:'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background:#1b1b1b; color:#f0f0f0; }
+        header { text-align:center; padding:20px; background:#2c2c2c; box-shadow:0 2px 10px rgba(0,0,0,0.3); }
+        .container { width:90%; max-width:1200px; margin:30px auto; }
+        .form-section { background:#2c2c2c; padding:20px; border-radius:12px; margin-bottom:30px; }
+        .field-group { display:flex; flex-direction:column; margin-bottom:10px; }
+        .field-group label { font-size:0.9em; margin-bottom:2px; color:#ccc; }
+        input[type=text], input[type=number], textarea { padding:6px; border-radius:4px; border:1px solid #444; background:#1b1b1b; color:#f0f0f0; }
+        textarea { resize:none; }
+        button { cursor:pointer; transition:.2s; padding:8px; border:none; border-radius:6px; margin-top:6px; background:#4a148c; color:#fff; }
+        button:hover { background:#7b1fa2; }
+        .player-section, .monster-section { display:flex; gap:10px; align-items:flex-end; margin-bottom:10px; flex-wrap:wrap; }
+        .notification { position:fixed; top:20px; right:20px; padding:15px; border-radius:5px; color:white; z-index:1000; }
+        .success { background:#28a745; }
+        .error { background:#dc3545; }
+    </style>
+</head>
+<body>
+
+<header>
+    <h1>Инициализация сцены</h1>
+</header>
+
+<div class="container">
+    <!-- Блок сцены -->
+    <div class="form-section">
+        <h2>Сцена</h2>
+        <p><strong>Название:</strong> <span id="scene-name"></span></p>
+        <p><strong>Описание:</strong> <span id="scene-desc"></span></p>
+        <p><strong>Макс. игроков:</strong> <span id="max-players"></span></p>
+    </div>
+
+    <!-- Блок игроки -->
+    <div class="form-section">
+        <h2>Игроки</h2>
+        <div id="players-container"></div>
+        <button type="button" id="add-player-btn">Добавить игрока</button>
+    </div>
+
+    <!-- Блок монстры -->
+    <div class="form-section">
+        <h2>Монстры</h2>
+        <div id="monsters-container"></div>
+    </div>
+
+    <button type="button" id="start-battle-btn">Начать битву</button>
+</div>
+
+<script>
+    const instanceId = new URLSearchParams(window.location.search).get('id');
+    const API_INSTANCE = `/api/v1/instances/${instanceId}`;
+    const API_START = `/api/v1/instances/${instanceId}/start`;
+
+    let instance = null;
+    let players = [];
+
+    function showNotification(msg,type='success'){
+        const n = document.createElement('div');
+        n.className = `notification ${type}`;
+        n.textContent = msg;
+        document.body.appendChild(n);
+        setTimeout(()=>n.remove(),3000);
+    }
+
+    async function fetchInstance() {
+        try{
+            const res = await fetch(API_INSTANCE);
+            if(!res.ok) throw new Error('Ошибка получения сцены');
+            instance = await res.json();
+            renderSceneInfo();
+            renderMonsters();
+            renderPlayers();
+        }catch(e){
+            showNotification(e.message,'error');
+        }
+    }
+
+    function renderSceneInfo(){
+        document.getElementById('scene-name').textContent = instance.name;
+        document.getElementById('scene-desc').textContent = instance.description || '';
+        document.getElementById('max-players').textContent = instance.maxPlayers;
+    }
+
+    function renderPlayers() {
+        const container = document.getElementById('players-container');
+
+        syncPlayersFromDOM();
+
+        container.innerHTML = '';
+
+        players.forEach((p, idx) => {
+            const div = document.createElement('div');
+            div.className = 'player-section';
+
+            div.innerHTML = `
+            <div class="field-group">
+                <label>Имя</label>
+                <input type="text" class="player-name" value="${p.name}">
+            </div>
+
+            <div class="field-group">
+                <label>HP</label>
+                <input type="number" class="player-hp" value="${p.hp}">
+            </div>
+
+            <div class="field-group">
+                <label>Заметка</label>
+                <input type="text" class="player-note" value="${p.note}">
+            </div>
+
+            <div class="field-group">
+                <label>Инициатива</label>
+                <input type="number" class="player-init" value="${p.init}">
+            </div>
+        `;
+
+            container.appendChild(div);
+        });
+    }
+
+
+    function renderMonsters(){
+        const container = document.getElementById('monsters-container');
+        container.innerHTML = '';
+        instance.monsters.forEach((m,idx)=>{
+            const div = document.createElement('div');
+            div.className = 'monster-section';
+            div.innerHTML = `
+            <div><strong>${idx+1}. ${m.name}</strong> (HP: ${m.max_hp}, AC: ${m.ac}, EXP: ${m.experience})</div>
+            <div class="field-group"><label>Инициатива</label><input type="number" value="0" class="monster-init" data-id="${m.id}"></div>
+        `;
+            container.appendChild(div);
+        });
+    }
+
+    function syncPlayersFromDOM() {
+        document.querySelectorAll('.player-section').forEach(div => {
+            const idx = +div.querySelector('.player-name').dataset.index;
+            players[idx] = {
+                name: div.querySelector('.player-name').value,
+                hp: +div.querySelector('.player-hp').value || 1,
+                note: div.querySelector('.player-note').value,
+                init: +div.querySelector('.player-init').value || 0
+            };
+        });
+    }
+
+    document.getElementById('add-player-btn').addEventListener('click', ()=>{
+        if(players.length >= instance.maxPlayers) { showNotification('Достигнуто максимальное количество игроков','error'); return; }
+        players.push({name:'', hp:10, note:'', init:0});
+        renderPlayers();
+    });
+
+    document.getElementById('start-battle-btn').addEventListener('click', async ()=>{
+        // читаем данные игроков
+        document.querySelectorAll('.player-section').forEach(div=>{
+            const idx = parseInt(div.querySelector('.player-name').dataset.index);
+            players[idx].name = div.querySelector('.player-name').value;
+            players[idx].hp = parseInt(div.querySelector('.player-hp').value) || 1;
+            players[idx].note = div.querySelector('.player-note').value;
+            players[idx].init = parseInt(div.querySelector('.player-init').value) || 0;
+        });
+        // читаем инициативу монстров
+        const monsters = instance.monsters.map(m=>{
+            const init = parseInt(document.querySelector(`.monster-init[data-id="${m.id}"]`).value) || 0;
+            return {...m, init};
+        });
+        try{
+            const res = await fetch(API_START,{
+                method:'POST',
+                headers:{'Content-Type':'application/json'},
+                body:JSON.stringify({players, monsters})
+            });
+            if(!res.ok) throw new Error('Ошибка старта битвы');
+            showNotification('Битва началась');
+            window.location.href = `/pages/battle.html?id=${instanceId}`;
+        }catch(e){
+            showNotification(e.message,'error');
+        }
+    });
+
+    fetchInstance();
+</script>
+
+</body>
+</html>
