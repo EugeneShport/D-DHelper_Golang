@@ -23,7 +23,7 @@ func NewRedisCache(client *redis.Client) *RedisCache {
 // SceneInstance cache
 //
 // Redis хранит "активный бой", чтобы ускорять операции между ходами.
-// При завершении боя инстанс удаляется из Redis.
+
 func (c *RedisCache) CacheSceneInstance(ctx context.Context, instance *models.SceneInstance) error {
 	data, err := json.Marshal(instance)
 	if err != nil {
@@ -122,6 +122,14 @@ func (c *RedisCache) GetTurnBuffer(ctx context.Context, instanceID uuid.UUID, de
 func (c *RedisCache) ClearTurnBuffer(ctx context.Context, instanceID uuid.UUID) error {
 	key := fmt.Sprintf("turn_buffer:%s", instanceID.String())
 	return c.client.Del(ctx, key).Err()
+}
+
+func (c *RedisCache) Save(
+	ctx context.Context,
+	instance *models.SceneInstance,
+) error {
+	key := "scene:instance:" + instance.ID.String()
+	return c.client.Set(ctx, key, instance, 0).Err()
 }
 
 func ConnectRedis(addr, password string, dbNum int) (*redis.Client, error) {

@@ -50,12 +50,13 @@ type SceneTemplateUpdateDTO struct {
 
 // ActivateSceneDTO Активация сцены (создание Instance)
 type ActivateSceneDTO struct {
-	TemplateID uuid.UUID `json:"templateId"`
+	Players []PlayerInitDTO `json:"players"`
+}
 
-	Players []struct {
-		Name string `json:"name"`
-		HP   int    `json:"hp"`
-	} `json:"players"`
+type PlayerInitDTO struct {
+	Name string `json:"name"`
+	HP   int    `json:"hp"`
+	Note string `json:"note"`
 }
 
 // InitiativeDTO Ввод инициативы

@@ -7,17 +7,25 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"github.com/google/uuid"
 	"time"
+
+	"github.com/google/uuid"
 )
 
 type BattleService struct {
-	repo    storage.Repository
-	gateway clients.GatewayClient
+	repo       storage.InstanceRepoInterface
+	combatRepo storage.CombatRepoInterface
+	cache      storage.Cache
+	gateway    clients.GatewayClient
 }
 
-func NewBattleService(repo storage.Repository, gateway clients.GatewayClient) *BattleService {
-	return &BattleService{repo: repo, gateway: gateway}
+func NewBattleService(repo storage.InstanceRepoInterface, combatRepo storage.CombatRepoInterface, cache storage.Cache, gateway clients.GatewayClient) *BattleService {
+	return &BattleService{
+		repo:       repo,
+		combatRepo: combatRepo,
+		cache:      cache,
+		gateway:    gateway,
+	}
 }
 
 // CalculateCombatResult — финальный подсчёт исхода сцены
@@ -27,12 +35,16 @@ func (s *BattleService) CalculateCombatResult(
 	userID uuid.UUID,
 ) (*models.CombatResult, error) {
 
-	instance, err := s.repo.GetSceneInstanceByID(ctx, instanceID, userID)
+	instance, err := s.repo.GetSceneInstanceByID(ctx, instanceID)
 	if err != nil {
 		return nil, fmt.Errorf("get instance state: %w", err)
 	}
 	if instance == nil {
 		return nil, fmt.Errorf("instance not found")
+	}
+
+	if instance.CreatedBy != userID {
+		return nil, fmt.Errorf("forbidden")
 	}
 
 	winner := determineWinner(instance)
@@ -73,7 +85,7 @@ func (s *BattleService) SaveCombatResult(ctx context.Context, instance *models.S
 		CreatedAt:  time.Now(),
 	}
 
-	if err := s.repo.SaveCombatResult(ctx, result); err != nil {
+	if err := s.combatRepo.SaveCombatResult(ctx, result); err != nil {
 		return nil, fmt.Errorf("save combat result: %w", err)
 	}
 
@@ -138,25 +150,4 @@ func determineWinner(inst *models.SceneInstance) string {
 		return "monsters"
 	}
 	return "draw"
-}
-
-func mapMonster(m *models.MonsterData) *models.MonsterData {
-	if m == nil {
-		return nil
-	}
-
-	return &models.MonsterData{
-		ID:          m.ID,
-		Name:        m.Name,
-		MaxHP:       m.MaxHP,
-		AC:          m.AC,
-		Str:         m.Str,
-		Dex:         m.Dex,
-		Con:         m.Con,
-		Int:         m.Int,
-		Wis:         m.Wis,
-		Cha:         m.Cha,
-		Experience:  m.Experience,
-		Description: m.Description,
-	}
 }

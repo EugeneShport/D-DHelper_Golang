@@ -5,15 +5,16 @@ import (
 	"battle-service/internal/storage"
 	"battle-service/pkg/models"
 	"context"
-	"github.com/google/uuid"
 	"time"
+
+	"github.com/google/uuid"
 )
 
 type SceneService struct {
-	repo storage.PostgresRepository
+	repo storage.SceneRepoInterface
 }
 
-func NewSceneService(repo storage.PostgresRepository) *SceneService {
+func NewSceneService(repo storage.SceneRepoInterface) *SceneService {
 	return &SceneService{repo: repo}
 }
 

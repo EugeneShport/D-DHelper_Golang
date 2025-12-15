@@ -5,86 +5,176 @@ import (
 	"battle-service/internal/storage"
 	"battle-service/pkg/models"
 	"context"
+	"encoding/json"
+	"errors"
 	"fmt"
-	"github.com/google/uuid"
 	"sort"
 	"time"
+
+	"github.com/google/uuid"
 )
 
+var ErrForbidden = errors.New("forbidden")
+
 type InstanceService struct {
-	repo  storage.PostgresSceneInstanceRepository
-	cache storage.RedisCache
+	instanceRepo storage.InstanceRepoInterface
+	combatRepo   storage.CombatRepoInterface
+	sceneRepo    storage.SceneRepoInterface
+	cache        storage.Cache
 }
 
-func NewInstanceService(repo storage.PostgresSceneInstanceRepository, cache storage.RedisCache) *InstanceService {
-	return &InstanceService{repo: repo, cache: cache}
+func NewInstanceService(
+	instanceRepo storage.InstanceRepoInterface,
+	combatRepo storage.CombatRepoInterface,
+	sceneRepo storage.SceneRepoInterface,
+	cache storage.Cache,
+) *InstanceService {
+	return &InstanceService{
+		instanceRepo: instanceRepo,
+		combatRepo:   combatRepo,
+		sceneRepo:    sceneRepo,
+		cache:        cache,
+	}
 }
 
-// Активация сцены: создание SceneInstance из шаблона
-func (s *InstanceService) ActivateScene(ctx context.Context, input dto.ActivateSceneDTO, userID uuid.UUID) (*models.SceneInstance, error) {
+func (s *InstanceService) NewSceneInstance(
+	tpl *models.SceneTemplate,
+	monsters []models.SceneTemplateMonster,
+	input dto.ActivateSceneDTO,
+	userID uuid.UUID,
+) *models.SceneInstance {
+
 	instance := &models.SceneInstance{
 		ID:          uuid.New(),
-		TemplateID:  input.TemplateID,
-		Players:     make([]models.PlayerInstance, len(input.Players)),
-		Monsters:    []models.MonsterInstance{},
-		TurnOrder:   []string{},
-		CurrentTurn: 0,
-		RoundNumber: 0,
+		TemplateID:  tpl.ID,
+		CreatedBy:   userID,
 		Status:      models.InstanceActive,
-		CreatedAt:   time.Now(),
-		UpdatedAt:   time.Now(),
+		RoundNumber: 1,
 	}
 
-	for i, p := range input.Players {
-		instance.Players[i] = models.PlayerInstance{
-			ID:     uuid.New().String(),
+	// игроки
+	for _, p := range input.Players {
+		instance.Players = append(instance.Players, models.PlayerInstance{
+			ID:     "player-" + uuid.New().String(),
 			Name:   p.Name,
 			HP:     p.HP,
 			Status: models.ActorActive,
+			Notes:  p.Note,
+		})
+	}
+
+	// монстры из шаблона
+	for _, m := range monsters {
+		for i := 0; i < m.Count; i++ {
+			instance.Monsters = append(instance.Monsters, models.MonsterInstance{
+				ID:         "monster-" + uuid.New().String(),
+				Name:       fmt.Sprintf("%s #%d", m.Name, i+1),
+				MaxHP:      m.MaxHP,
+				CurrentHP:  m.MaxHP,
+				AC:         m.AC,
+				Experience: m.Experience,
+				Status:     models.ActorActive,
+			})
 		}
 	}
 
-	if err := s.repo.CreateSceneInstance(ctx, instance, userID); err != nil {
-		return nil, err
-	}
-
-	// Кешируем начальное состояние в Redis
-	_ = s.cache.CacheSceneInstance(ctx, instance)
-
-	return instance, nil
+	return instance
 }
 
-// Установка инициативы игроков и монстров
-func (s *InstanceService) SetInitiative(ctx context.Context, input dto.InitiativeDTO) error {
-	instance, err := s.repo.GetSceneInstanceByID(ctx, uuid.MustParse(input.Actors[0].ID))
+// Активация сцены: создание SceneInstance из шаблона
+func (s *InstanceService) ActivateScene(
+	ctx context.Context,
+	templateID uuid.UUID,
+	userID uuid.UUID,
+	input dto.ActivateSceneDTO,
+) (uuid.UUID, error) {
+
+	tpl, monsters, err := s.sceneRepo.GetSceneTemplateByID(
+		ctx,
+		templateID,
+		userID,
+	)
+	if err != nil {
+		return uuid.Nil, err
+	}
+
+	if tpl.CreatedBy != userID && tpl.AccessStatus != models.AccessPublic {
+		return uuid.Nil, ErrForbidden
+	}
+
+	instance := s.NewSceneInstance(
+		tpl,
+		monsters,
+		input,
+		userID,
+	)
+
+	if err := s.instanceRepo.CreateSceneInstance(ctx, instance, userID); err != nil {
+		return uuid.Nil, err
+	}
+
+	return instance.ID, nil
+}
+
+// SetInitiative - Установка инициативы игроков и монстров
+func (s *InstanceService) SetInitiative(ctx context.Context, instanceID uuid.UUID, userID uuid.UUID, input dto.InitiativeDTO) error {
+	instance, err := s.instanceRepo.GetSceneInstanceByID(ctx, instanceID)
 	if err != nil {
 		return err
 	}
 
+	if instance == nil {
+		return errors.New("instance not found")
+	}
+
+	if instance.CreatedBy != userID {
+		return errors.New("forbidden")
+	}
+
+	if instance.Status != models.InstanceActive {
+		return errors.New("instance is not active")
+	}
+
+	if len(instance.TurnOrder) > 0 {
+		return errors.New("initiative already set")
+	}
+
+	initMap := make(map[string]int)
 	for _, a := range input.Actors {
-		for i := range instance.Players {
-			if instance.Players[i].ID == a.ID {
-				instance.Players[i].Initiative = a.Initiative
-			}
+		initMap[a.ID] = a.Initiative
+	}
+
+	for i := range instance.Players {
+		init, ok := initMap[instance.Players[i].ID]
+		if !ok {
+			return errors.New("missing initiative for player " + instance.Players[i].ID)
 		}
-		for i := range instance.Monsters {
-			if instance.Monsters[i].ID == a.ID {
-				instance.Monsters[i].Initiative = a.Initiative
-			}
+		instance.Players[i].Initiative = init
+	}
+
+	for i := range instance.Monsters {
+		init, ok := initMap[instance.Monsters[i].ID]
+		if !ok {
+			return errors.New("missing initiative for monster " + instance.Monsters[i].ID)
 		}
+		instance.Monsters[i].Initiative = init
 	}
 
 	instance.TurnOrder = buildTurnOrder(instance.Players, instance.Monsters)
 	instance.UpdatedAt = time.Now()
 
-	if err := s.repo.UpdateSceneInstance(ctx, instance); err != nil {
+	if err := s.instanceRepo.UpdateSceneInstance(ctx, instance); err != nil {
 		return err
 	}
 
-	return s.cache.CacheSceneInstance(ctx, instance)
+	if s.cache != nil {
+		return s.cache.CacheSceneInstance(ctx, instance)
+	}
+
+	return nil
 }
 
-// Получение текущего состояния боя
+// GetSceneInstance Получение текущего состояния боя
 func (s *InstanceService) GetSceneInstance(ctx context.Context, instanceID uuid.UUID) (*models.SceneInstance, error) {
 	state, err := s.cache.GetCachedSceneInstance(ctx, instanceID)
 	if err != nil {
@@ -93,12 +183,12 @@ func (s *InstanceService) GetSceneInstance(ctx context.Context, instanceID uuid.
 	if state != nil {
 		return state, nil
 	}
-	return s.repo.GetSceneInstanceByID(ctx, instanceID)
+	return s.instanceRepo.GetSceneInstanceByID(ctx, instanceID)
 }
 
-// Обновление состояния конкретного актора (HP, статус, заметки)
+// UpdateActor Обновление состояния конкретного актора (HP, статус, заметки)
 func (s *InstanceService) UpdateActor(ctx context.Context, instanceID uuid.UUID, input dto.UpdateActorDTO) error {
-	instance, err := s.repo.GetInstanceByActorID(ctx, input.ID)
+	instance, err := s.instanceRepo.GetInstanceByActorID(ctx, input.ID)
 	if err != nil {
 		return err
 	}
@@ -132,7 +222,7 @@ func (s *InstanceService) UpdateActor(ctx context.Context, instanceID uuid.UUID,
 	}
 
 	instance.UpdatedAt = time.Now()
-	if err := s.repo.UpdateSceneInstance(ctx, instance); err != nil {
+	if err := s.instanceRepo.UpdateSceneInstance(ctx, instance); err != nil {
 		return err
 	}
 
@@ -140,8 +230,7 @@ func (s *InstanceService) UpdateActor(ctx context.Context, instanceID uuid.UUID,
 }
 
 func (s *InstanceService) UpdateInitiative(ctx context.Context, instanceID uuid.UUID, input dto.InitiativeDTO) error {
-	// Получаем экземпляр сцены
-	instance, err := s.repo.GetSceneInstanceByID(ctx, instanceID)
+	instance, err := s.instanceRepo.GetSceneInstanceByID(ctx, instanceID)
 	if err != nil {
 		return fmt.Errorf("get instance: %w", err)
 	}
@@ -149,7 +238,6 @@ func (s *InstanceService) UpdateInitiative(ctx context.Context, instanceID uuid.
 		return fmt.Errorf("instance not found")
 	}
 
-	// Обновляем инициативу участников
 	for _, actor := range input.Actors {
 		for i := range instance.Players {
 			if instance.Players[i].ID == actor.ID {
@@ -163,18 +251,13 @@ func (s *InstanceService) UpdateInitiative(ctx context.Context, instanceID uuid.
 		}
 	}
 
-	// Пересчитываем порядок ходов
 	instance.TurnOrder = buildTurnOrder(instance.Players, instance.Monsters)
-
-	// Обновляем время последнего изменения
 	instance.UpdatedAt = time.Now()
 
-	// Сохраняем в репозиторий
-	if err := s.repo.UpdateSceneInstance(ctx, instance); err != nil {
+	if err := s.instanceRepo.UpdateSceneInstance(ctx, instance); err != nil {
 		return fmt.Errorf("update instance: %w", err)
 	}
 
-	// Кэшируем обновленное состояние
 	if err := s.cache.CacheSceneInstance(ctx, instance); err != nil {
 		return fmt.Errorf("cache instance: %w", err)
 	}
@@ -182,10 +265,14 @@ func (s *InstanceService) UpdateInitiative(ctx context.Context, instanceID uuid.
 	return nil
 }
 
-func (s *InstanceService) NextTurn(ctx context.Context, instanceID uuid.UUID) error {
+func (s *InstanceService) NextTurn(ctx context.Context, instanceID uuid.UUID, userID uuid.UUID) error {
 	inst, err := s.loadInstance(ctx, instanceID)
 	if err != nil {
 		return err
+	}
+
+	if inst.CreatedBy != userID {
+		return fmt.Errorf("forbidden")
 	}
 
 	if len(inst.TurnOrder) == 0 {
@@ -194,7 +281,6 @@ func (s *InstanceService) NextTurn(ctx context.Context, instanceID uuid.UUID) er
 
 	inst.CurrentTurn++
 
-	// если вышли за предел — раунд завершён
 	if inst.CurrentTurn >= len(inst.TurnOrder) {
 		inst.CurrentTurn = 0
 		inst.RoundNumber++
@@ -223,7 +309,7 @@ func (s *InstanceService) PauseScene(ctx context.Context, instanceID uuid.UUID) 
 		return fmt.Errorf("cache instance: %w", err)
 	}
 
-	if err := s.repo.UpdateSceneInstance(ctx, inst); err != nil {
+	if err := s.instanceRepo.UpdateSceneInstance(ctx, inst); err != nil {
 		_ = s.cache.DeleteCachedSceneInstance(ctx, instanceID)
 		return fmt.Errorf("update instance in repo: %w", err)
 	}
@@ -232,7 +318,6 @@ func (s *InstanceService) PauseScene(ctx context.Context, instanceID uuid.UUID) 
 }
 
 // FinishScene завершает инстанс: помечает статус finished и вызывает финальную запись в БД.
-// Переносит состояние в БД (FinishSceneInstance) и очищает кэш экземпляра.
 func (s *InstanceService) FinishScene(ctx context.Context, instanceID uuid.UUID) error {
 	inst, err := s.loadInstance(ctx, instanceID)
 	if err != nil {
@@ -242,11 +327,30 @@ func (s *InstanceService) FinishScene(ctx context.Context, instanceID uuid.UUID)
 	inst.Status = models.InstanceFinished
 	inst.UpdatedAt = time.Now()
 
-	if err := s.repo.FinishSceneInstance(ctx, instanceID); err != nil {
+	if err := s.instanceRepo.FinishSceneInstance(ctx, instanceID); err != nil {
 		return fmt.Errorf("finish instance in repo: %w", err)
 	}
 
-	if err := s.repo.UpdateSceneInstance(ctx, inst); err != nil {
+	winner := determineWinner(inst)
+	summaryJSON, err := json.Marshal(inst)
+	if err != nil {
+		return fmt.Errorf("marshal summary: %w", err)
+	}
+	result := &models.CombatResult{
+		ID:         uuid.New(),
+		InstanceID: inst.ID,
+		TemplateID: inst.TemplateID,
+		CreatedBy:  inst.CreatedBy,
+		Winner:     winner,
+		Summary:    json.RawMessage(summaryJSON),
+		CreatedAt:  time.Now(),
+	}
+
+	if err := s.combatRepo.SaveCombatResult(ctx, result); err != nil {
+		return fmt.Errorf("save combat result: %w", err)
+	}
+
+	if err := s.instanceRepo.UpdateSceneInstance(ctx, inst); err != nil {
 		return fmt.Errorf("update instance after finish: %w", err)
 	}
 
@@ -275,9 +379,9 @@ func buildTurnOrder(players []models.PlayerInstance, monsters []models.MonsterIn
 		return actors[i].Initiative > actors[j].Initiative
 	})
 
-	turnOrder := make([]string, len(actors))
-	for i, a := range actors {
-		turnOrder[i] = a.ID
+	turnOrder := make([]string, 0, len(actors))
+	for _, a := range actors {
+		turnOrder = append(turnOrder, a.ID)
 	}
 	return turnOrder
 }
@@ -290,7 +394,7 @@ func (s *InstanceService) loadInstance(ctx context.Context, id uuid.UUID) (*mode
 	}
 
 	if inst == nil {
-		inst, err = s.repo.GetSceneInstanceByID(ctx, id)
+		inst, err = s.instanceRepo.GetSceneInstanceByID(ctx, id)
 		if err != nil {
 			return nil, fmt.Errorf("repo error: %w", err)
 		}
@@ -304,10 +408,13 @@ func (s *InstanceService) loadInstance(ctx context.Context, id uuid.UUID) (*mode
 
 // Сохраняем в Redis и PostgreSQL
 func (s *InstanceService) saveInstance(ctx context.Context, inst *models.SceneInstance) error {
-	if err := s.cache.CacheSceneInstance(ctx, inst); err != nil {
-		return fmt.Errorf("cache save error: %w", err)
+	if s.cache != nil {
+		if err := s.cache.CacheSceneInstance(ctx, inst); err != nil {
+			return fmt.Errorf("cache save error: %w", err)
+		}
 	}
-	if err := s.repo.UpdateSceneInstance(ctx, inst); err != nil {
+
+	if err := s.instanceRepo.UpdateSceneInstance(ctx, inst); err != nil {
 		return fmt.Errorf("db save error: %w", err)
 	}
 	return nil

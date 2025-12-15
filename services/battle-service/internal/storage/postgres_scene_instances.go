@@ -20,17 +20,17 @@ func NewPostgresSceneInstanceRepository(db *sql.DB) *PostgresSceneInstanceReposi
 }
 
 // CreateSceneInstance - создание SceneInstance
-func (r *PostgresSceneInstanceRepository) CreateSceneInstance(ctx context.Context, inst *models.SceneInstance, userId uuid.UUID) error {
+func (r *PostgresSceneInstanceRepository) CreateSceneInstance(ctx context.Context, instance *models.SceneInstance, userId uuid.UUID) error {
 
-	playersJSON, err := json.Marshal(inst.Players)
+	playersJSON, err := json.Marshal(instance.Players)
 	if err != nil {
 		return fmt.Errorf("marshal players: %w", err)
 	}
-	monstersJSON, err := json.Marshal(inst.Monsters)
+	monstersJSON, err := json.Marshal(instance.Monsters)
 	if err != nil {
 		return fmt.Errorf("marshal monsters: %w", err)
 	}
-	turnOrderJSON, err := json.Marshal(inst.TurnOrder)
+	turnOrderJSON, err := json.Marshal(instance.TurnOrder)
 	if err != nil {
 		return fmt.Errorf("marshal turn_order: %w", err)
 	}
@@ -39,17 +39,17 @@ func (r *PostgresSceneInstanceRepository) CreateSceneInstance(ctx context.Contex
 		`INSERT INTO scene_instances
          (id, template_id, players, monsters, turn_order, current_turn, round, status, сreated_by, created_at, updated_at)
          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
-		inst.ID,
-		inst.TemplateID,
+		instance.ID,
+		instance.TemplateID,
 		playersJSON,
 		monstersJSON,
 		turnOrderJSON,
-		inst.CurrentTurn,
-		inst.RoundNumber,
-		inst.Status,
+		instance.CurrentTurn,
+		instance.RoundNumber,
+		instance.Status,
 		userId,
-		inst.CreatedAt,
-		inst.UpdatedAt,
+		instance.CreatedAt,
+		instance.UpdatedAt,
 	)
 
 	if err != nil {
@@ -162,15 +162,15 @@ func (r *PostgresSceneInstanceRepository) UpdateSceneInstance(ctx context.Contex
 
 	playersJSON, err1 := json.Marshal(inst.Players)
 	if err1 != nil {
-		return fmt.Errorf("failed to unmarshal players: %w", err1)
+		return fmt.Errorf("failed to marshal players: %w", err1)
 	}
 	monstersJSON, err2 := json.Marshal(inst.Monsters)
-	if err1 != nil {
-		return fmt.Errorf("failed to unmarshal monsters: %w", err2)
+	if err2 != nil {
+		return fmt.Errorf("failed to marshal monsters: %w", err2)
 	}
 	orderJSON, err3 := json.Marshal(inst.TurnOrder)
 	if err3 != nil {
-		return fmt.Errorf("failed to unmarshal turn order: %w", err3)
+		return fmt.Errorf("failed to marshal turn order: %w", err3)
 	}
 
 	inst.UpdatedAt = time.Now()

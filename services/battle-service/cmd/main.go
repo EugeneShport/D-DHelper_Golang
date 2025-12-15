@@ -25,6 +25,23 @@ import (
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 )
 
+type InstanceService struct {
+	instanceRepo storage.InstanceRepoInterface
+	combatRepo   storage.CombatRepoInterface
+	sceneRepo    storage.SceneRepoInterface
+	cache        storage.Cache
+}
+
+type BattleService struct {
+	combatRepo storage.CombatRepoInterface
+	cache      storage.Cache
+	gateway    clients.GatewayClient
+}
+
+type SceneService struct {
+	repo storage.SceneRepoInterface
+}
+
 func initDependencies(cfg *config.Config) (db *sql.DB, rdb *redis.Client, gwClient clients.GatewayClient) {
 	var err error
 
@@ -58,19 +75,24 @@ func main() {
 	defer rdb.Close()
 
 	migration.RunMigrations(db, "/app/migrations")
+	sceneRepo := storage.NewPostgresRepository(db)
+	instanceRepo := storage.NewPostgresSceneInstanceRepository(db)
+	combatRepo := storage.NewPostgresCombatResultsRepository(db)
+	cache := storage.NewRedisCache(rdb)
 
-	bs := service.NewBattleService(
-		storage.NewPostgresRepository(db),
-		storage.NewRedisCache(rdb),
-		gwClient,
-	)
+	instanceService := service.NewInstanceService(instanceRepo, combatRepo, sceneRepo, cache)
+	battleService := service.NewBattleService(instanceRepo, combatRepo, cache, gwClient)
+	sceneService := service.NewSceneService(sceneRepo)
 
+	sceneHandler := handler.NewSceneTemplateHandler(sceneService)
+
+	// Хендлеры
 	handlers := &handler.Handlers{
-		Battle:      handler.NewBattleHandler(bs, gwClient),
-		Scene:       handler.NewSceneHandler(bs, gwClient),
-		Participant: handler.NewParticipantHandler(bs, gwClient),
-		Monster:     handler.NewMonsterHandler(bs, gwClient),
-		Health:      handler.NewHealthHandler(db, rdb),
+		SceneTemplate: sceneHandler,
+		SceneInstance: handler.NewSceneInstanceHandler(instanceService),
+		Battle:        handler.NewBattleHandler(battleService, instanceService),
+		Monster:       handler.NewMonsterHandler(battleService, gwClient),
+		Health:        handler.NewHealthHandler(db, rdb),
 	}
 
 	r := gin.New()
@@ -98,7 +120,7 @@ func main() {
 	{
 		// Авторизация на всё API
 		auth := api.Group("")
-		auth.Use(middleware.GinAuth(gwClient))
+		auth.Use(middleware.GinAuth())
 
 		// роуты
 		handler.SetupRoutes(auth, handlers)

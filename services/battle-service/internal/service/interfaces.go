@@ -21,7 +21,8 @@ type SceneServiceInterface interface {
 
 // InstanceServiceInterface — операции с активными сценами (экземплярами)
 type InstanceServiceInterface interface {
-	ActivateScene(ctx context.Context, input dto.ActivateSceneDTO, userID uuid.UUID) (*models.SceneInstance, error)
+	NewSceneInstance(tpl *models.SceneTemplate, input dto.ActivateSceneDTO, userID uuid.UUID) *models.SceneInstance
+	ActivateScene(ctx context.Context, templateID uuid.UUID, userID uuid.UUID, input dto.ActivateSceneDTO) (uuid.UUID, error)
 	SetInitiative(ctx context.Context, input dto.InitiativeDTO) error
 	GetSceneInstance(ctx context.Context, instanceID uuid.UUID) (*models.SceneInstance, error)
 	UpdateActor(ctx context.Context, instanceID uuid.UUID, input dto.UpdateActorDTO) error

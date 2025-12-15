@@ -51,8 +51,8 @@ func (r *PostgresCombatResultsRepository) SaveCombatResult(
 	return nil
 }
 
-// GetCombatResultByInstance
-func (r *PostgresCombatResultsRepository) GetCombatResultByInstance(
+// GetCombatResult
+func (r *PostgresCombatResultsRepository) GetCombatResult(
 	ctx context.Context,
 	instanceID uuid.UUID,
 ) (*models.CombatResult, error) {

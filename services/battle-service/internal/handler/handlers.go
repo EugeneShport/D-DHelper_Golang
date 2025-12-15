@@ -10,6 +10,7 @@ type Handlers struct {
 	SceneInstance *SceneInstanceHandler
 	Battle        *BattleHandler
 	Monster       *MonsterHandler
+	Health        *HealthHandler
 }
 
 func NewHandlers(

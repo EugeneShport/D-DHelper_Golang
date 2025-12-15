@@ -22,19 +22,18 @@ func SetupRoutes(r *gin.RouterGroup, h *Handlers) {
 		templates.POST("/", h.SceneTemplate.CreateSceneTemplate)
 		templates.PATCH("/:templateID", h.SceneTemplate.UpdateSceneTemplate)
 		templates.DELETE("/:templateID", h.SceneTemplate.DeleteTemplate)
+		templates.POST("/:templateID/activate", h.SceneInstance.Activate)
 	}
 
 	// --- Scene Instances ---
 	instances := r.Group("/instances")
 	{
-		instances.POST("/", h.SceneInstance.CreateInstance)
 		instances.GET("/:instanceID", h.SceneInstance.GetInstanceByID)
 		instances.PATCH("/:instanceID/actor", h.SceneInstance.UpdateActor)
 		instances.PATCH("/:instanceID/initiative", h.SceneInstance.SetInitiative)
 		instances.POST("/:instanceID/next-turn", h.SceneInstance.NextTurn)
 		instances.POST("/:instanceID/pause", h.SceneInstance.PauseScene)
 		instances.POST("/:instanceID/finish", h.SceneInstance.FinishScene)
-
 	}
 
 	// --- Battle ---

@@ -4,13 +4,10 @@ import (
 	"database/sql/driver"
 	"encoding/json"
 	"fmt"
-	"math/rand"
 	"time"
 
 	"github.com/google/uuid"
 )
-
-var rnd = rand.New(rand.NewSource(time.Now().UnixNano()))
 
 type AccessStatus string
 

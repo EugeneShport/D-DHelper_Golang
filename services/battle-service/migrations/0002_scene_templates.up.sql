@@ -1,5 +1,3 @@
--- 0002_scene_templates.up.sql
-
 CREATE TABLE scene_templates (
                                  id UUID PRIMARY KEY,
                                  name TEXT NOT NULL,
