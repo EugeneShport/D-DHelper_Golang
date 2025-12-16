@@ -114,7 +114,10 @@ func (r *PostgresSceneInstanceRepository) GetInstanceByActorID(ctx context.Conte
 			EXISTS (
 				SELECT 1
 				FROM jsonb_array_elements(
-					COALESCE(players, '[]'::jsonb)
+					CASE
+						WHEN jsonb_typeof(players) = 'array' THEN players
+						ELSE '[]'::jsonb
+					END
 				) AS p
 				WHERE p->>'id' = $1
 			)
@@ -122,7 +125,10 @@ func (r *PostgresSceneInstanceRepository) GetInstanceByActorID(ctx context.Conte
 			EXISTS (
 				SELECT 1
 				FROM jsonb_array_elements(
-					COALESCE(monsters, '[]'::jsonb)
+					CASE
+						WHEN jsonb_typeof(monsters) = 'array' THEN monsters
+						ELSE '[]'::jsonb
+					END
 				) AS m
 				WHERE m->>'id' = $1
 			)
