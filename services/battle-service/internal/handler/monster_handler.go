@@ -10,40 +10,41 @@ import (
 
 type MonsterHandler struct {
 	BattleService *service.BattleService
-	gateway       clients.GatewayClient
+	Gateway       clients.GatewayClient
 }
 
 func NewMonsterHandler(battleService *service.BattleService, gateway clients.GatewayClient) *MonsterHandler {
 	return &MonsterHandler{
-		BattleService: battleService,
-		gateway:       gateway,
+		BattleService: battleService, Gateway: gateway,
 	}
 }
 
 func (h *MonsterHandler) GetMonsters(c *gin.Context) {
-	monsters, err := h.BattleService.GetAllMonsters(c)
+	monsters, err := h.BattleService.GetAllMonsters(c.Request.Context())
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Server error"})
+		RespondError(c, http.StatusInternalServerError, err)
 		return
 	}
-	c.JSON(http.StatusOK, monsters)
+	RespondOK(c, monsters)
 }
 
 func (h *MonsterHandler) GetMonster(c *gin.Context) {
-	idParam := c.Param("id")
-	monsterID, err := uuid.Parse(idParam)
+	monsterID, err := uuid.Parse(c.Param("id"))
 	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid monster ID"})
+		RespondError(c, http.StatusBadRequest, err)
 		return
 	}
 
-	monster, err := h.BattleService.GetMonsterByID(c, monsterID)
+	monster, err := h.BattleService.GetMonsterByID(
+		c.Request.Context(),
+		monsterID,
+	)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "monster not found or service error"})
+		RespondError(c, http.StatusNotFound, err)
 		return
 	}
 
-	c.JSON(http.StatusOK, monster)
+	RespondOK(c, monster)
 }
 
 func (h *MonsterHandler) SearchMonsters(c *gin.Context) {
@@ -57,10 +58,14 @@ func (h *MonsterHandler) SearchMonsters(c *gin.Context) {
 		return
 	}
 
-	monsters, err := h.BattleService.SearchMonsters(c, query)
+	monsters, err := h.BattleService.SearchMonsters(
+		c.Request.Context(),
+		query,
+	)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Server error"})
+		RespondError(c, http.StatusInternalServerError, err)
 		return
 	}
-	c.JSON(http.StatusOK, monsters)
+
+	RespondOK(c, monsters)
 }

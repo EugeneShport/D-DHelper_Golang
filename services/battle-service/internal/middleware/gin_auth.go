@@ -1,19 +1,34 @@
 package middleware
 
 import (
-	"battle-service/internal/clients"
 	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
 	"net/http"
 )
 
-func GinAuth(gw clients.GatewayClient) gin.HandlerFunc {
+const userIDHeader = "X-User-Id"
+
+func GinAuth() gin.HandlerFunc {
 	return func(c *gin.Context) {
-		userID, err := gw.GetUserIDFromSession(c.Request)
-		if err != nil {
-			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "Unauthorized"})
+		raw := c.GetHeader(userIDHeader)
+		if raw == "" {
+			c.AbortWithStatusJSON(
+				http.StatusUnauthorized,
+				gin.H{"error": "missing user id"},
+			)
 			return
 		}
-		c.Set("user_id", userID.String())
+
+		userID, err := uuid.Parse(raw)
+		if err != nil {
+			c.AbortWithStatusJSON(
+				http.StatusUnauthorized,
+				gin.H{"error": "invalid user id"},
+			)
+			return
+		}
+
+		c.Set("user_id", userID)
 		c.Next()
 	}
 }

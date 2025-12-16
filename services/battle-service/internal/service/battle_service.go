@@ -2,216 +2,152 @@ package service
 
 import (
 	"battle-service/internal/clients"
-	"battle-service/internal/dto"
 	"battle-service/internal/storage"
 	"battle-service/pkg/models"
 	"context"
+	"encoding/json"
 	"fmt"
-	"github.com/gin-gonic/gin"
 	"time"
 
 	"github.com/google/uuid"
 )
 
-/*
-	Методы управления боем (StartBattle, NextTurn, Pause, End)
-*/
-
-// BattleService основной сервис
 type BattleService struct {
-	repo    storage.BattleRepository
-	cache   storage.BattleCache
-	gateway clients.GatewayClient
+	repo       storage.InstanceRepoInterface
+	combatRepo storage.CombatRepoInterface
+	cache      storage.Cache
+	gateway    clients.GatewayClient
 }
 
-// NewBattleService конструктор
-func NewBattleService(
-	repo storage.BattleRepository,
-	cache storage.BattleCache,
-	gateway clients.GatewayClient,
-) *BattleService {
+func NewBattleService(repo storage.InstanceRepoInterface, combatRepo storage.CombatRepoInterface, cache storage.Cache, gateway clients.GatewayClient) *BattleService {
 	return &BattleService{
-		repo:    repo,
-		cache:   cache,
-		gateway: gateway,
+		repo:       repo,
+		combatRepo: combatRepo,
+		cache:      cache,
+		gateway:    gateway,
 	}
 }
 
-// StartBattle начинает битву (инициализация инициативы и перевод в active)
-func (s *BattleService) StartBattle(ctx *gin.Context, sceneID uuid.UUID, req *dto.BattleStartDTO, userID uuid.UUID) (*dto.BattleResponseDTO, error) {
-	scene, err := s.repo.GetScene(ctx, sceneID)
+// CalculateCombatResult — финальный подсчёт исхода сцены
+func (s *BattleService) CalculateCombatResult(
+	ctx context.Context,
+	instanceID uuid.UUID,
+	userID uuid.UUID,
+) (*models.CombatResult, error) {
+
+	instance, err := s.repo.GetSceneInstanceByID(ctx, instanceID)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("get instance state: %w", err)
+	}
+	if instance == nil {
+		return nil, fmt.Errorf("instance not found")
 	}
 
-	if scene.CreatedBy != userID {
-		return nil, fmt.Errorf("access denied")
+	if instance.CreatedBy != userID {
+		return nil, fmt.Errorf("forbidden")
 	}
 
-	if scene.Status != models.SceneStatusPreparing {
-		return nil, fmt.Errorf("battle already started or completed")
-	}
+	winner := determineWinner(instance)
 
-	participants, err := s.repo.GetSceneParticipants(ctx, sceneID)
+	summaryJSON, err := json.Marshal(instance)
 	if err != nil {
-		return nil, fmt.Errorf("failed to get participants: %w", err)
+		return nil, fmt.Errorf("marshal summary: %w", err)
 	}
 
-	for _, participant := range participants {
-		if participant.ParticipantType == models.ParticipantTypeMonster {
-			participant.InitiativeOrder = models.CalculateInitiative(participant.InitiativeMod)
-		} else if participant.ParticipantType == models.ParticipantTypePlayer {
-			if req != nil && req.PlayerInitiatives != nil {
-				if initiative, ok := req.PlayerInitiatives[participant.PlayerName]; ok {
-					participant.InitiativeOrder = initiative
-				} else {
-					participant.InitiativeOrder = models.CalculateInitiative(participant.InitiativeMod)
-				}
-			} else {
-				participant.InitiativeOrder = models.CalculateInitiative(participant.InitiativeMod)
-			}
-		}
-
-		if err := s.repo.UpdateParticipant(ctx, participant); err != nil {
-			return nil, fmt.Errorf("failed to update participant initiative: %w", err)
-		}
+	// Создаём объект результата, но не сохраняем
+	result := &models.CombatResult{
+		ID:         uuid.New(),
+		InstanceID: instance.ID,
+		TemplateID: instance.TemplateID,
+		CreatedBy:  userID,
+		Winner:     winner,
+		Summary:    json.RawMessage(summaryJSON),
+		CreatedAt:  time.Now(),
 	}
 
-	scene.Status = models.SceneStatusActive
-	scene.CurrentTurnIndex = 0
-	scene.RoundNumber = 1
-	scene.UpdatedAt = time.Now()
-
-	if err := s.repo.UpdateScene(ctx, scene); err != nil {
-		return nil, fmt.Errorf("failed to update scene: %w", err)
-	}
-
-	return s.GetBattleState(ctx, sceneID, userID)
+	return result, nil
 }
 
-// GetBattleState возвращает полное состояние битвы (использует кэш)
-func (s *BattleService) GetBattleState(ctx *gin.Context, sceneID uuid.UUID, userID uuid.UUID) (*dto.BattleResponseDTO, error) {
-	if cachedState, err := s.cache.GetCachedBattleState(ctx, sceneID); err == nil && cachedState != nil {
-		return s.convertToBattleResponseDTO(cachedState), nil
-	}
+// SaveCombatResult сохраняет итог сцены (экземпляра) в таблицу combat_results
+func (s *BattleService) SaveCombatResult(ctx context.Context, instance *models.SceneInstance, userID uuid.UUID) (*models.CombatResult, error) {
 
-	scene, err := s.repo.GetScene(ctx, sceneID)
+	data, err := json.Marshal(instance)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("marshal scene instance: %w", err)
 	}
 
-	if scene.CreatedBy != userID && scene.AccessStatus == "private" {
-		return nil, fmt.Errorf("access denied")
+	result := &models.CombatResult{
+		ID:         uuid.New(),
+		InstanceID: instance.ID,
+		TemplateID: instance.TemplateID,
+		CreatedBy:  userID,
+		Summary:    json.RawMessage(data),
+		CreatedAt:  time.Now(),
 	}
 
-	participants, err := s.repo.GetSceneParticipants(ctx, sceneID)
-	if err != nil {
-		return nil, fmt.Errorf("failed to get participants: %w", err)
+	if err := s.combatRepo.SaveCombatResult(ctx, result); err != nil {
+		return nil, fmt.Errorf("save combat result: %w", err)
 	}
 
-	battleDTO := s.buildBattleResponseDTO(ctx, scene, participants)
-
-	battleState := s.convertToBattleState(battleDTO)
-	_ = s.cache.CacheBattleState(ctx, sceneID, battleState)
-
-	return battleDTO, nil
+	return result, nil
 }
 
-// NextTurn переход к следующему ходу
-func (s *BattleService) NextTurn(ctx *gin.Context, sceneID, userID uuid.UUID) (*dto.BattleResponseDTO, error) {
-	battleState, err := s.GetBattleState(ctx, sceneID, userID)
+func (s *BattleService) GetAllMonsters(
+	ctx context.Context,
+) ([]*models.MonsterData, error) {
+	monsters, err := s.gateway.GetAllMonsters(ctx)
 	if err != nil {
 		return nil, err
 	}
+	return monsters, nil
+}
 
-	scene, err := s.repo.GetScene(ctx, sceneID)
+func (s *BattleService) GetMonsterByID(
+	ctx context.Context,
+	monsterID uuid.UUID,
+) (*models.MonsterData, error) {
+	monster, err := s.gateway.GetMonster(ctx, monsterID)
 	if err != nil {
 		return nil, err
 	}
+	return monster, nil
+}
 
-	if scene.CreatedBy != userID {
-		return nil, fmt.Errorf("access denied")
+func (s *BattleService) SearchMonsters(
+	ctx context.Context,
+	query string,
+) ([]*models.MonsterData, error) {
+	monsters, err := s.gateway.SearchMonsters(ctx, query)
+	if err != nil {
+		return nil, err
 	}
+	return monsters, nil
+}
 
-	currentIndex := scene.CurrentTurnIndex
-	var nextIndex int
-	attempts := 0
+// determineWinner — простая логика победителя
+func determineWinner(inst *models.SceneInstance) string {
+	playersAlive := false
+	monstersAlive := false
 
-	for {
-		if len(battleState.Participants) == 0 {
-			scene.Status = models.SceneStatusCompleted
+	for _, p := range inst.Players {
+		if p.HP > 0 {
+			playersAlive = true
 			break
 		}
-		nextIndex = (currentIndex + 1) % len(battleState.Participants)
-		attempts++
+	}
 
-		if attempts > len(battleState.Participants) {
-			scene.Status = models.SceneStatusCompleted
+	for _, m := range inst.Monsters {
+		if m.CurrentHP > 0 {
+			monstersAlive = true
 			break
 		}
-
-		if !battleState.Participants[nextIndex].IsDead {
-			scene.CurrentTurnIndex = nextIndex
-			break
-		}
-
-		currentIndex = nextIndex
 	}
 
-	if scene.CurrentTurnIndex == 0 {
-		scene.RoundNumber++
+	if playersAlive && !monstersAlive {
+		return "players"
 	}
-
-	scene.UpdatedAt = time.Now()
-
-	if err := s.repo.UpdateScene(ctx, scene); err != nil {
-		return nil, fmt.Errorf("failed to update scene: %w", err)
+	if monstersAlive && !playersAlive {
+		return "monsters"
 	}
-
-	s.cache.DeleteCachedBattleState(ctx, sceneID)
-	return s.GetBattleState(ctx, sceneID, userID)
-}
-
-// PauseBattle приостанавливает битву
-func (s *BattleService) PauseBattle(ctx context.Context, sceneID, userID uuid.UUID) error {
-	scene, err := s.repo.GetScene(ctx, sceneID)
-	if err != nil {
-		return err
-	}
-
-	if scene.CreatedBy != userID {
-		return fmt.Errorf("access denied")
-	}
-
-	scene.Status = models.SceneStatusPaused
-	scene.UpdatedAt = time.Now()
-
-	if err := s.repo.UpdateScene(ctx, scene); err != nil {
-		return fmt.Errorf("failed to pause battle: %w", err)
-	}
-
-	s.cache.DeleteCachedBattleState(ctx, sceneID)
-	return nil
-}
-
-// EndBattle завершает битву
-func (s *BattleService) EndBattle(ctx context.Context, sceneID, userID uuid.UUID) error {
-	scene, err := s.repo.GetScene(ctx, sceneID)
-	if err != nil {
-		return err
-	}
-
-	if scene.CreatedBy != userID {
-		return fmt.Errorf("access denied")
-	}
-
-	scene.Status = models.SceneStatusCompleted
-	scene.UpdatedAt = time.Now()
-
-	if err := s.repo.UpdateScene(ctx, scene); err != nil {
-		return fmt.Errorf("failed to end battle: %w", err)
-	}
-
-	s.cache.DeleteCachedBattleState(ctx, sceneID)
-	return nil
+	return "draw"
 }

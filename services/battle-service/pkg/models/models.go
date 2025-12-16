@@ -3,161 +3,166 @@ package models
 import (
 	"database/sql/driver"
 	"encoding/json"
-	"errors"
-	"math/rand"
+	"fmt"
 	"time"
 
 	"github.com/google/uuid"
 )
 
-var rnd = rand.New(rand.NewSource(time.Now().UnixNano()))
-
 type AccessStatus string
 
 const (
-	AccessStatusPublic  AccessStatus = "public"
-	AccessStatusPrivate AccessStatus = "private"
+	AccessPrivate AccessStatus = "private"
+	AccessPublic  AccessStatus = "public"
 )
 
-type SceneStatus string
+type InstanceStatus string
 
 const (
-	SceneStatusPreparing SceneStatus = "preparing"
-	SceneStatusActive    SceneStatus = "active"
-	SceneStatusPaused    SceneStatus = "paused"
-	SceneStatusCompleted SceneStatus = "completed"
+	InstanceActive   InstanceStatus = "active"
+	InstancePaused   InstanceStatus = "paused"
+	InstanceFinished InstanceStatus = "finished"
 )
 
-type ParticipantType string
+type ActorStatus string
 
 const (
-	ParticipantTypeMonster ParticipantType = "monster"
-	ParticipantTypePlayer  ParticipantType = "player"
+	ActorActive      ActorStatus = "active"
+	ActorUnconscious ActorStatus = "unconscious"
+	ActorDead        ActorStatus = "dead"
+	ActorFleeing     ActorStatus = "fleeing"
+	ActorStunned     ActorStatus = "stunned"
+	ActorPoisoned    ActorStatus = "poisoned"
 )
 
-type Scene struct {
-	ID               uuid.UUID    `json:"id" db:"id"`
-	Name             string       `json:"name" db:"name"`
-	Description      string       `json:"description" db:"description"`
-	Status           SceneStatus  `json:"status" db:"status"`
-	CurrentTurnIndex int          `json:"currentTurnIndex" db:"current_turn_index"`
-	RoundNumber      int          `json:"roundNumber" db:"round_number"`
-	PlayerCount      int          `json:"playerCount" db:"player_count"`
-	Experience       int          `json:"experience" db:"experience"`
-	AccessStatus     AccessStatus `json:"accessStatus" db:"access_status"`
-	CreatedBy        uuid.UUID    `json:"createdBy" db:"created_by"`
-	CreatedAt        time.Time    `json:"createdAt" db:"created_at"`
-	UpdatedAt        time.Time    `json:"updatedAt" db:"updated_at"`
+type JSONB map[string]interface{}
+
+// -------------
+// TEMPLATE -  Шаблон сцены
+// -------------
+type SceneTemplate struct {
+	ID           uuid.UUID    `json:"id" db:"id"`
+	Name         string       `json:"name" db:"name"`
+	Description  string       `json:"description" db:"description"`
+	MaxPlayers   int          `json:"maxPlayers" db:"max_players"`
+	AccessStatus AccessStatus `json:"accessStatus" db:"access_status"`
+	CreatedBy    uuid.UUID    `json:"createdBy" db:"created_by"`
+	CreatedAt    time.Time    `json:"createdAt" db:"created_at"`
+	UpdatedAt    time.Time    `json:"updatedAt" db:"updated_at"`
 }
 
-type SceneParticipant struct {
-	ID              uuid.UUID       `json:"id" db:"id"`
-	SceneID         uuid.UUID       `json:"sceneId" db:"scene_id"`
-	ParticipantType ParticipantType `json:"type" db:"participant_type"`
+type SceneTemplateMonster struct {
+	ID          uuid.UUID `db:"id"`
+	TemplateID  uuid.UUID `db:"template_id"`
+	Name        string    `json:"name" db:"name"`
+	MaxHP       int       `json:"maxHP" db:"max_hp"`
+	AC          int       `json:"ac" db:"ac"`
+	Str         int       `json:"str" db:"str"`
+	Dex         int       `json:"dex" db:"dex"`
+	Con         int       `json:"con" db:"con"`
+	Int         int       `json:"int" db:"int"`
+	Wis         int       `json:"wis" db:"wis"`
+	Cha         int       `json:"cha" db:"cha"`
+	Experience  int       `json:"experience" db:"experience"`
+	Description string    `json:"description" db:"description"`
+	Count       int       `json:"count" db:"count"`
+}
 
-	// Monster
-	MonsterSheetID *uuid.UUID `json:"monsterSheetId,omitempty" db:"monster_sheet_id"`
+// -----------
+// INSTANCE - сцена боевая часть
+// -----------
+type SceneInstance struct {
+	ID         uuid.UUID `json:"id"`
+	TemplateID uuid.UUID `json:"template_id"`
 
-	// Player
-	PlayerName string `json:"playerName" db:"player_name"`
+	Players  []PlayerInstance  `json:"players"`
+	Monsters []MonsterInstance `json:"monsters"`
 
-	DamageTaken     int         `json:"damageTaken" db:"damage_taken"`
-	TemporaryHP     int         `json:"temporaryHp" db:"temporary_hp"`
-	InitiativeOrder int         `json:"initiativeOrder" db:"initiative_order"`
-	InitiativeMod   int         `json:"initiativeMod" db:"initiative_mod"`
-	StatusEffects   StringSlice `json:"statusEffects" db:"status_effects"`
+	TurnOrder   []string `json:"turn_order"` // список actorID, сортировка по инициативе
+	CurrentTurn int      `json:"current_turn"`
+	RoundNumber int      `json:"round"`
+
+	Status    InstanceStatus `json:"status"` // active, paused, finished
+	CreatedBy uuid.UUID      `json:"сreated_by"`
+	CreatedAt time.Time      `json:"created_at"`
+	UpdatedAt time.Time      `json:"updated_at"`
+}
+
+// -------
+// INSTANCE - акторы
+// -----------
+type PlayerInstance struct {
+	ID   string `json:"id"` // "player-uuid-random"
+	Name string `json:"name"`
+
+	Initiative int `json:"initiative"`
+	HP         int `json:"hp"`
+
+	Status ActorStatus `json:"status"` // active, unconscious, dead, fleeing, stunned...
+	Notes  string      `json:"notes"`
+}
+
+type MonsterInstance struct {
+	ID         string `json:"id"` // "monster-uuid-random"
+	Name       string `json:"name"`
+	MaxHP      int    `json:"max_hp"`
+	CurrentHP  int    `json:"current_hp"`
+	AC         int    `json:"ac"`
+	Experience int    `json:"experience"`
+
+	Initiative int         `json:"initiative"`
+	Status     ActorStatus `json:"status"`
+	Notes      string      `json:"notes"`
+}
+
+// -------------
+// Результат боя
+// --------------
+
+type CombatResult struct {
+	ID         uuid.UUID `db:"id"`
+	InstanceID uuid.UUID `db:"instance_id"`
+	TemplateID uuid.UUID `db:"template_id"`
+	CreatedBy  uuid.UUID `db:"created_by"`
+
+	Summary json.RawMessage `db:"summary"`
+	Winner  string          `db:"winner"`
+
+	CreatedAt time.Time `db:"created_at"`
 }
 
 type MonsterData struct {
-	ID    uuid.UUID `json:"id" db:"id"`
-	Name  string    `json:"name" db:"name"`
-	MaxHP int       `json:"maxHP" db:"max_hp"`
-	AC    int       `json:"ac" db:"ac"`
-
-	Str int `json:"str" db:"str"`
-	Dex int `json:"dex" db:"dex"`
-	Con int `json:"con" db:"con"`
-	Int int `json:"int" db:"int"`
-	Wis int `json:"wis" db:"wis"`
-	Cha int `json:"cha" db:"cha"`
-
-	Experience  int    `json:"experience" db:"experience"`
-	Description string `json:"description" db:"description"`
+	ID          uuid.UUID `json:"id" db:"id"`
+	Name        string    `json:"name" db:"name"`
+	MaxHP       int       `json:"maxHP" db:"max_hp"`
+	AC          int       `json:"ac" db:"ac"`
+	Str         int       `json:"str" db:"str"`
+	Dex         int       `json:"dex" db:"dex"`
+	Con         int       `json:"con" db:"con"`
+	Int         int       `json:"int" db:"int"`
+	Wis         int       `json:"wis" db:"wis"`
+	Cha         int       `json:"cha" db:"cha"`
+	Experience  int       `json:"experience" db:"experience"`
+	Description string    `json:"description" db:"description"`
 }
 
-type BattleState struct {
-	Scene            *Scene              `json:"scene"`
-	Participants     []*SceneParticipant `json:"participants"`
-	CurrentTurnIndex int                 `json:"currentTurnIndex"`
-}
-
-type StringSlice []string
-
-/*
-	func (s *StringSlice) Scan(value interface{}) error {
-		if value == nil {
-			*s = StringSlice{}
-			return nil
-		}
-
-		switch v := value.(type) {
-		case []byte:
-			return json.Unmarshal(v, s)
-		case string:
-			return json.Unmarshal([]byte(v), s)
-		default:
-			return errors.New("unsupported type for StringSlice")
-		}
-	}
-*/
-func (s *StringSlice) Scan(src interface{}) error {
-	if src == nil {
-		*s = nil
+func (j *JSONB) Scan(value interface{}) error {
+	if value == nil {
+		*j = nil
 		return nil
 	}
-	switch v := src.(type) {
-	case []byte:
-		return json.Unmarshal(v, s)
-	case string:
-		return json.Unmarshal([]byte(v), s)
-	default:
-		return errors.New("unsupported type for StringSlice")
+
+	bytes, ok := value.([]byte)
+	if !ok {
+		return fmt.Errorf("failed to scan JSONB")
 	}
+
+	return json.Unmarshal(bytes, j)
 }
 
-/*
-	func (s *StringSlice) Value() (driver.Value, error) {
-		if s == nil {
-			return "[]", nil
-		}
-		return json.Marshal(s)
+func (j JSONB) Value() (driver.Value, error) {
+	if j == nil {
+		return nil, nil
 	}
-*/
-func (s StringSlice) Value() (driver.Value, error) {
-	if s == nil {
-		return []byte("[]"), nil // Пустой массив для nil
-	}
-	return json.Marshal(s) // Marshal []string в []byte
-}
-
-func CalculateInitiative(modifier int) int {
-	return rnd.Intn(20) + 1 + modifier
-}
-
-func CalculateModifier(score int) int {
-	return (score - 10) / 2
-}
-
-func Max(a, b int) int {
-	if a > b {
-		return a
-	}
-	return b
-}
-
-func Min(a, b int) int {
-	if a < b {
-		return a
-	}
-	return b
+	return json.Marshal(j)
 }
