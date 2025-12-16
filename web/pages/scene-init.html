@@ -55,7 +55,7 @@
 <script>
     const instanceId = new URLSearchParams(window.location.search).get('id');
     const API_INSTANCE = `/api/v1/instances/${instanceId}`;
-    const API_START = `/api/v1/instances/${instanceId}/start`;
+
 
     let instance = null;
     let players = [];
@@ -90,8 +90,6 @@
     function renderPlayers() {
         const container = document.getElementById('players-container');
 
-        syncPlayersFromDOM();
-
         container.innerHTML = '';
 
         players.forEach((p, idx) => {
@@ -99,25 +97,25 @@
             div.className = 'player-section';
 
             div.innerHTML = `
-            <div class="field-group">
-                <label>Имя</label>
-                <input type="text" class="player-name" value="${p.name}">
-            </div>
+        <div class="field-group">
+            <label>Имя</label>
+            <input type="text" class="player-name" data-index="${idx}" value="${p.name}">
+        </div>
 
-            <div class="field-group">
-                <label>HP</label>
-                <input type="number" class="player-hp" value="${p.hp}">
-            </div>
+        <div class="field-group">
+            <label>HP</label>
+            <input type="number" class="player-hp" data-index="${idx}" value="${p.hp}">
+        </div>
 
-            <div class="field-group">
-                <label>Заметка</label>
-                <input type="text" class="player-note" value="${p.note}">
-            </div>
+        <div class="field-group">
+            <label>Заметка</label>
+            <input type="text" class="player-note" data-index="${idx}" value="${p.note}">
+        </div>
 
-            <div class="field-group">
-                <label>Инициатива</label>
-                <input type="number" class="player-init" value="${p.init}">
-            </div>
+        <div class="field-group">
+            <label>Инициатива</label>
+            <input type="number" class="player-init" data-index="${idx}" value="${p.init}">
+        </div>
         `;
 
             container.appendChild(div);
@@ -157,33 +155,65 @@
         renderPlayers();
     });
 
-    document.getElementById('start-battle-btn').addEventListener('click', async ()=>{
-        // читаем данные игроков
-        document.querySelectorAll('.player-section').forEach(div=>{
+    document.getElementById('start-battle-btn').addEventListener('click', async () => {
+
+        // синхронизируем данные игроков с DOM
+        Array.from(document.querySelectorAll('.player-section')).forEach(div => {
             const idx = parseInt(div.querySelector('.player-name').dataset.index);
-            players[idx].name = div.querySelector('.player-name').value;
-            players[idx].hp = parseInt(div.querySelector('.player-hp').value) || 1;
-            players[idx].note = div.querySelector('.player-note').value;
-            players[idx].init = parseInt(div.querySelector('.player-init').value) || 0;
+            players[idx] = {
+                id: div.querySelector('.player-name').dataset.id || '',
+                name: div.querySelector('.player-name').value,
+                hp: parseInt(div.querySelector('.player-hp').value) || 1,
+                note: div.querySelector('.player-note').value,
+                init: parseInt(div.querySelector('.player-init').value) || 0
+            };
         });
-        // читаем инициативу монстров
-        const monsters = instance.monsters.map(m=>{
-            const init = parseInt(document.querySelector(`.monster-init[data-id="${m.id}"]`).value) || 0;
-            return {...m, init};
-        });
-        try{
-            const res = await fetch(API_START,{
-                method:'POST',
-                headers:{'Content-Type':'application/json'},
-                body:JSON.stringify({players, monsters})
+
+        try {
+            // формируем payload для сохранения игроков
+            const playersInput = Array.from(document.querySelectorAll('.player-section')).map(div => ({
+                id: div.querySelector('.player-name').dataset.id || '',
+                name: div.querySelector('.player-name').value,
+                hp: parseInt(div.querySelector('.player-hp').value) || 1,
+                notes: div.querySelector('.player-note').value,
+                initiative: parseInt(div.querySelector('.player-init').value) || 0
+            }));
+
+            // сохраняем игроков
+            const resPlayers = await fetch(`/api/v1/instances/${instanceId}/players`, {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ players: playersInput })
             });
-            if(!res.ok) throw new Error('Ошибка старта битвы');
-            showNotification('Битва началась');
+
+            if (!resPlayers.ok) throw new Error('Ошибка сохранения игроков');
+
+            const data = await resPlayers.json();
+            const localPlayers = data.players; // обновляем массив игроков с корректными UUID
+
+            // собираем инициативу монстров
+            const initiatives = instance.monsters.map(m => ({
+                id: m.id,
+                initiative: parseInt(document.querySelector(`.monster-init[data-id="${m.id}"]`).value) || 0
+            }));
+
+            // сохраняем инициативу всех актеров
+            const resInit = await fetch(`/api/v1/instances/${instanceId}/initiative`, {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ actors: [...localPlayers, ...initiatives] })
+            });
+
+            if (!resInit.ok) throw new Error('Ошибка сохранения инициативы');
+
+            showNotification('Сцена инициализирована');
             window.location.href = `/pages/battle.html?id=${instanceId}`;
-        }catch(e){
-            showNotification(e.message,'error');
+
+        } catch (e) {
+            showNotification(e.message, 'error');
         }
     });
+
 
     fetchInstance();
 </script>

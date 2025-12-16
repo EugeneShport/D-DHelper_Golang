@@ -113,13 +113,17 @@ func (r *PostgresSceneInstanceRepository) GetInstanceByActorID(ctx context.Conte
 		WHERE 
 			EXISTS (
 				SELECT 1
-				FROM jsonb_array_elements(players) AS p
+				FROM jsonb_array_elements(
+					COALESCE(players, '[]'::jsonb)
+				) AS p
 				WHERE p->>'id' = $1
 			)
 			OR
 			EXISTS (
 				SELECT 1
-				FROM jsonb_array_elements(monsters) AS m
+				FROM jsonb_array_elements(
+					COALESCE(monsters, '[]'::jsonb)
+				) AS m
 				WHERE m->>'id' = $1
 			)
 		LIMIT 1
@@ -224,4 +228,25 @@ func (r *PostgresSceneInstanceRepository) DeleteInstance(ctx context.Context, in
 		instanceID,
 	)
 	return err
+}
+
+func (r *PostgresSceneInstanceRepository) SetPlayers(ctx context.Context, instanceID uuid.UUID, players []models.PlayerInstance) error {
+
+	playersJSON, err := json.Marshal(players)
+	if err != nil {
+		return fmt.Errorf("marshal players: %w", err)
+	}
+
+	_, err = r.db.ExecContext(ctx, `
+		UPDATE scene_instances
+		SET players = $2,
+		    updated_at = NOW()
+		WHERE id = $1
+	`, instanceID, playersJSON)
+
+	if err != nil {
+		return fmt.Errorf("update players: %w", err)
+	}
+
+	return nil
 }

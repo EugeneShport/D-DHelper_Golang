@@ -24,6 +24,7 @@ type InstanceRepoInterface interface {
 	FinishSceneInstance(ctx context.Context, id uuid.UUID) error
 	UpdateSceneInstance(ctx context.Context, inst *models.SceneInstance) error
 	DeleteInstance(ctx context.Context, instanceID uuid.UUID) error
+	SetPlayers(ctx context.Context, instanceID uuid.UUID, players []models.PlayerInstance) error
 }
 type CombatRepoInterface interface {
 	SaveCombatResult(ctx context.Context, result *models.CombatResult) error

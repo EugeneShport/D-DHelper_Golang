@@ -361,6 +361,32 @@ func (s *InstanceService) FinishScene(ctx context.Context, instanceID uuid.UUID)
 	return nil
 }
 
+func (s *InstanceService) SetPlayers(ctx context.Context, instanceID uuid.UUID, input dto.SetPlayersDTO) ([]models.PlayerInstance, error) {
+
+	players := make([]models.PlayerInstance, 0, len(input.Players))
+
+	for _, p := range input.Players {
+		id := p.ID
+		if id == "" {
+			id = "player-" + uuid.NewString()
+		}
+
+		players = append(players, models.PlayerInstance{
+			ID:         id,
+			Name:       p.Name,
+			HP:         p.HP,
+			Initiative: p.Initiative,
+			Status:     models.ActorActive,
+			Notes:      p.Notes,
+		})
+	}
+	if err := s.instanceRepo.SetPlayers(ctx, instanceID, players); err != nil {
+		return nil, err
+	}
+
+	return players, nil
+}
+
 func buildTurnOrder(players []models.PlayerInstance, monsters []models.MonsterInstance) []string {
 	type actor struct {
 		ID         string

@@ -52,6 +52,18 @@ type PlayerInitDTO struct {
 	Note string `json:"note"`
 }
 
+type SetPlayersDTO struct {
+	Players []PlayerInstanceDTO `json:"players"`
+}
+
+type PlayerInstanceDTO struct {
+	ID         string `json:"id"`
+	Name       string `json:"name"`
+	HP         int    `json:"hp"`
+	Initiative int    `json:"initiative"`
+	Notes      string `json:"notes"`
+}
+
 // InitiativeDTO Ввод инициативы
 type InitiativeDTO struct {
 	Actors []struct {

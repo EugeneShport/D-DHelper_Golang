@@ -30,6 +30,7 @@ type InstanceServiceInterface interface {
 	NextTurn(ctx context.Context, instanceID uuid.UUID) error
 	PauseScene(ctx context.Context, instanceID uuid.UUID) error
 	FinishScene(ctx context.Context, instanceID uuid.UUID) error
+	SetPlayers(ctx context.Context, instanceID uuid.UUID, input dto.SetPlayersDTO) ([]models.PlayerInstance, error)
 }
 
 // BattleServiceInterface — логика битвы, подсчёт результатов

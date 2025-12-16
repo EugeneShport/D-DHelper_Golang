@@ -34,6 +34,7 @@ func SetupRoutes(r *gin.RouterGroup, h *Handlers) {
 		instances.POST("/:instanceID/next-turn", h.SceneInstance.NextTurn)
 		instances.POST("/:instanceID/pause", h.SceneInstance.PauseScene)
 		instances.POST("/:instanceID/finish", h.SceneInstance.FinishScene)
+		instances.PATCH("/:instanceID/players", h.SceneInstance.SetPlayers)
 	}
 
 	// --- Battle ---

@@ -73,6 +73,7 @@ func SetupRoutes(r *gin.Engine, h *Handlers, cfg *config.Config, authService *se
 			instances.POST("/:instanceID/next-turn", ProxyTo(cfg.BattleServiceURL))   // POST   /v1/instances/:instanceID/next-turn
 			instances.POST("/:instanceID/pause", ProxyTo(cfg.BattleServiceURL))       // POST   /v1/instances/:instanceID/pause
 			instances.POST("/:instanceID/finish", ProxyTo(cfg.BattleServiceURL))      // POST   /v1/instances/:instanceID/finish
+			instances.PATCH("/:instanceID/players", ProxyTo(cfg.BattleServiceURL))    // PATCH /v1/instances/:instanceID/players
 		}
 
 		// ---- Battle ----

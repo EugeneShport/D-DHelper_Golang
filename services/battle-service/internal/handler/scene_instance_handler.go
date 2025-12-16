@@ -3,6 +3,8 @@ package handler
 import (
 	"battle-service/internal/dto"
 	"battle-service/internal/service"
+	"encoding/json"
+	"fmt"
 	"log"
 	"net/http"
 
@@ -67,6 +69,8 @@ func (h *SceneInstanceHandler) SetInitiative(c *gin.Context) {
 		RespondError(c, http.StatusBadRequest, err)
 		return
 	}
+	b, _ := json.MarshalIndent(input, "", "  ")
+	fmt.Printf("DEBUG: /initiative input:\n%s\n", string(b))
 
 	if err := h.service.SetInitiative(c.Request.Context(), instanceID, userID, input); err != nil {
 		RespondError(c, http.StatusInternalServerError, err)
@@ -166,4 +170,32 @@ func (h *SceneInstanceHandler) Activate(c *gin.Context) {
 
 	log.Println("Activate: scene instance created, ID =", instanceID)
 	RespondOK(c, gin.H{"instanceId": instanceID})
+}
+
+func (h *SceneInstanceHandler) SetPlayers(c *gin.Context) {
+	instanceIDStr := c.Param("instanceID")
+
+	instanceID, err := uuid.Parse(instanceIDStr)
+	if err != nil {
+		RespondError(c, http.StatusBadRequest, err)
+		return
+	}
+
+	var input dto.SetPlayersDTO
+	if err := c.ShouldBindJSON(&input); err != nil {
+		RespondError(c, http.StatusBadRequest, err)
+		return
+	}
+
+	players, err := h.service.SetPlayers(
+		c.Request.Context(),
+		instanceID,
+		input,
+	)
+	if err != nil {
+		RespondError(c, http.StatusInternalServerError, err)
+		return
+	}
+
+	RespondOK(c, gin.H{"status": "ok", "players": players})
 }
