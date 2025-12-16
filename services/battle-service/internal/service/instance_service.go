@@ -118,6 +118,7 @@ func (s *InstanceService) ActivateScene(
 
 // SetInitiative - Установка инициативы игроков и монстров
 func (s *InstanceService) SetInitiative(ctx context.Context, instanceID uuid.UUID, userID uuid.UUID, input dto.InitiativeDTO) error {
+
 	instance, err := s.instanceRepo.GetSceneInstanceByID(ctx, instanceID)
 	if err != nil {
 		return err
@@ -125,10 +126,6 @@ func (s *InstanceService) SetInitiative(ctx context.Context, instanceID uuid.UUI
 
 	if instance == nil {
 		return errors.New("instance not found")
-	}
-
-	if instance.CreatedBy != userID {
-		return errors.New("forbidden")
 	}
 
 	if instance.Status != models.InstanceActive {
