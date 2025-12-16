@@ -118,6 +118,7 @@ func (s *InstanceService) ActivateScene(
 
 // SetInitiative - Установка инициативы игроков и монстров
 func (s *InstanceService) SetInitiative(ctx context.Context, instanceID uuid.UUID, userID uuid.UUID, input dto.InitiativeDTO) error {
+	fmt.Printf("Точка 1 ")
 	instance, err := s.instanceRepo.GetSceneInstanceByID(ctx, instanceID)
 	if err != nil {
 		return err
@@ -126,24 +127,27 @@ func (s *InstanceService) SetInitiative(ctx context.Context, instanceID uuid.UUI
 	if instance == nil {
 		return errors.New("instance not found")
 	}
-
-	if instance.CreatedBy != userID {
-		return errors.New("forbidden")
-	}
-
+	/*
+		fmt.Printf("Точка 2 ")
+		if instance.CreatedBy != userID {
+			fmt.Printf("Создатель %v \n пользователь  %v \n\n", instance.CreatedBy, userID)
+			return errors.New("forbidden")
+		}
+	*/
+	fmt.Printf("Точка 3 ")
 	if instance.Status != models.InstanceActive {
 		return errors.New("instance is not active")
 	}
-
+	fmt.Printf("Точка 4 ")
 	if len(instance.TurnOrder) > 0 {
 		return errors.New("initiative already set")
 	}
-
+	fmt.Printf("Точка 5 ")
 	initMap := make(map[string]int)
 	for _, a := range input.Actors {
 		initMap[a.ID] = a.Initiative
 	}
-
+	fmt.Printf("Точка 6 ")
 	for i := range instance.Players {
 		init, ok := initMap[instance.Players[i].ID]
 		if !ok {
@@ -151,7 +155,7 @@ func (s *InstanceService) SetInitiative(ctx context.Context, instanceID uuid.UUI
 		}
 		instance.Players[i].Initiative = init
 	}
-
+	fmt.Printf("Точка 7 ")
 	for i := range instance.Monsters {
 		init, ok := initMap[instance.Monsters[i].ID]
 		if !ok {
@@ -159,7 +163,7 @@ func (s *InstanceService) SetInitiative(ctx context.Context, instanceID uuid.UUI
 		}
 		instance.Monsters[i].Initiative = init
 	}
-
+	fmt.Printf("Точка 8 ")
 	instance.TurnOrder = buildTurnOrder(instance.Players, instance.Monsters)
 	instance.UpdatedAt = time.Now()
 
@@ -170,7 +174,7 @@ func (s *InstanceService) SetInitiative(ctx context.Context, instanceID uuid.UUI
 	if s.cache != nil {
 		return s.cache.CacheSceneInstance(ctx, instance)
 	}
-
+	fmt.Printf("Точка 9")
 	return nil
 }
 

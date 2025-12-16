@@ -189,19 +189,22 @@
             if (!resPlayers.ok) throw new Error('Ошибка сохранения игроков');
 
             const data = await resPlayers.json();
-            const localPlayers = data.players; // обновляем массив игроков с корректными UUID
+            const localPlayers = data.players;
 
             // собираем инициативу монстров
-            const initiatives = instance.monsters.map(m => ({
-                id: m.id,
-                initiative: parseInt(document.querySelector(`.monster-init[data-id="${m.id}"]`).value) || 0
-            }));
+            const initiatives = [
+                ...localPlayers.map(p => ({ id: p.id, initiative: p.initiative })),
+                ...instance.monsters.map(m => ({
+                    id: m.id,
+                    initiative: parseInt(document.querySelector(`.monster-init[data-id="${m.id}"]`).value) || 0
+                }))
+            ];
 
             // сохраняем инициативу всех актеров
             const resInit = await fetch(`/api/v1/instances/${instanceId}/initiative`, {
                 method: "PATCH",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ actors: [...localPlayers, ...initiatives] })
+                body: JSON.stringify({ actors: initiatives })
             });
 
             if (!resInit.ok) throw new Error('Ошибка сохранения инициативы');

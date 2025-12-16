@@ -73,6 +73,9 @@ func (h *SceneInstanceHandler) SetInitiative(c *gin.Context) {
 	fmt.Printf("DEBUG: /initiative input:\n%s\n", string(b))
 
 	if err := h.service.SetInitiative(c.Request.Context(), instanceID, userID, input); err != nil {
+		fmt.Printf("Точка 8")
+		fmt.Printf(err.Error())
+		fmt.Printf("Точка 9")
 		RespondError(c, http.StatusInternalServerError, err)
 		return
 	}

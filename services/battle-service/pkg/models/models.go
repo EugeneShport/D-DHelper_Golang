@@ -83,7 +83,7 @@ type SceneInstance struct {
 	RoundNumber int      `json:"round"`
 
 	Status    InstanceStatus `json:"status"` // active, paused, finished
-	CreatedBy uuid.UUID      `json:"сreated_by"`
+	CreatedBy uuid.UUID      `json:"created_by"`
 	CreatedAt time.Time      `json:"created_at"`
 	UpdatedAt time.Time      `json:"updated_at"`
 }
