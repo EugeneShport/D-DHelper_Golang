@@ -165,6 +165,7 @@ func (s *InstanceService) SetInitiative(ctx context.Context, instanceID uuid.UUI
 	}
 
 	if s.cache != nil {
+		fmt.Printf("cache 1")
 		return s.cache.CacheSceneInstance(ctx, instance)
 	}
 

@@ -43,7 +43,12 @@
     </div>
 
     <div class="battle-info">
-        <div>Сейчас ход: <span id="current-turn" class="current-turn"></span></div>
+        <div>
+            Сейчас ход:
+            <span id="current-turn" class="current-turn"></span>
+            |
+            <span id="current-round"></span>
+        </div>
         <button id="next-turn-btn" class="btn">Следующий ход</button>
     </div>
 
@@ -55,16 +60,8 @@
 
 <script>
     const sceneId = new URLSearchParams(location.search).get('id');
-    let participants = [];
-    let currentTurn = 0;
-
-    // ---------------- DEBUG: вывод получаемого JSON ----------------
-    function debugLogInstance(instance) {
-        console.log("----- DEBUG: SceneInstance JSON -----");
-        console.log(instance);
-        console.log("----- END DEBUG -----");
-    }
-    // ---------------------------------------------------------------
+    let instance = null;
+    let orderedActors = [];
 
     function showNotification(message, type='success') {
         const notif = document.createElement('div');
@@ -78,180 +75,165 @@
         try {
             const res = await fetch(`/api/v1/instances/${sceneId}`);
             if (!res.ok) throw new Error('Ошибка загрузки битвы');
-            const instance = await res.json();
+            instance = await res.json();
 
-            // ---------------- DEBUG ----------------
-            debugLogInstance(instance); // <-- временный дебаг, потом можно удалить
-            console.log("---- RAW INSTANCE ----");
-            console.log(instance);
-            console.log("---- PLAYERS ----", instance.players);
-            console.log("---- MONSTERS ----", instance.monsters);
-
-            // ---------------------------------------
-
-            // Формируем единый массив участников
-            participants = [
-                ...(instance.players || []).map(p => ({
-                    ...p,
-                    type: 'player',
-                    currentHP: p.currentHP ?? p.hp ?? 0,
-                    status: p.status ?? 'Активен',
-                    comment: p.comment ?? ''
-                })),
-                ...(instance.monsters || []).map(m => ({
-                    ...m,
-                    type: 'monster',
-                    currentHP: m.currentHP ?? m.hp ?? 0,
-                    status: m.status ?? 'Активен',
-                    comment: m.comment ?? ''
-                }))
-            ];
-
-            currentTurn = instance.current_turn ?? 0;
-            document.getElementById('scene-title').textContent = instance.template_id || "Сцена";
-            updateCurrentTurnDisplay();
+            buildOrderedActors();
+            renderSceneInfo();
             renderParticipants();
-        } catch(err) {
+            updateCurrentTurnDisplay();
+        } catch (err) {
             console.error(err);
             showNotification('Не удалось загрузить битву', 'error');
         }
     }
 
+    /* ---------- CORE ---------- */
+
+    function buildOrderedActors() {
+        const actorsById = {};
+
+        instance.players.forEach(p => {
+            actorsById[p.id] = {
+                ...p,
+                type: 'player',
+                currentHP: p.hp
+            };
+        });
+
+        instance.monsters.forEach(m => {
+            actorsById[m.id] = {
+                ...m,
+                type: 'monster',
+                currentHP: m.current_hp
+            };
+        });
+
+        orderedActors = instance.turn_order
+            .map(id => actorsById[id])
+            .filter(Boolean);
+    }
+
+    /* ---------- UI ---------- */
+
+    function renderSceneInfo() {
+        document.getElementById('scene-title').textContent = 'Бой';
+
+        document.getElementById('current-round').textContent =
+            `Раунд ${instance.round}`;
+    }
+
     function updateCurrentTurnDisplay() {
-        if (participants[currentTurn]) {
-            document.getElementById('current-turn').textContent = participants[currentTurn].name;
-        } else {
-            document.getElementById('current-turn').textContent = '';
-        }
+        const actor = orderedActors[instance.current_turn];
+        document.getElementById('current-turn').textContent =
+            actor ? actor.name : '';
     }
 
     function renderParticipants() {
         const container = document.getElementById('participants-list');
         container.innerHTML = '';
-        participants.forEach((p, index) => {
+
+        orderedActors.forEach((p, index) => {
             const div = document.createElement('div');
             div.className = 'list-item';
-            if(index === currentTurn) div.classList.add('highlight');
+            if (index === instance.current_turn) div.classList.add('highlight');
 
-            const imgSrc = p.type === 'monster' ? '/static/image/monstr.png' : '/static/image/hero.jpeg';
+            const img = p.type === 'monster'
+                ? '/static/image/monstr.png'
+                : '/static/image/hero.jpeg';
+
             div.innerHTML = `
             <div class="participant-name">
-                <img src="${imgSrc}" alt="${p.name}">
-                ${p.name} (${p.type})
+                <img src="${img}">
+                ${p.name}
             </div>
+
             <div class="participant-info">
-                <span>AC: ${p.ac ?? ''}</span>
-                <span>HP: <input type="number" class="hp-input" value="${p.currentHP}" min="0" data-id="${p.id}"></span>
-                <span>Статус:
+                ${p.type === 'monster' ? `<span>AC: ${p.ac}</span>` : ''}
+                <span>
+                    HP:
+                    <input type="number" class="hp-input"
+                        data-id="${p.id}"
+                        value="${p.currentHP}"
+                        min="0">
+                </span>
+
+                <span>
+                    Статус:
                     <select class="status-select" data-id="${p.id}">
-                        <option ${p.status==='Активен'?'selected':''}>Активен</option>
-                        <option ${p.status==='Ранен'?'selected':''}>Ранен</option>
-                        <option ${p.status==='В без сознания'?'selected':''}>В без сознания</option>
-                        <option ${p.status==='Парализован'?'selected':''}>Парализован</option>
-                        <option ${p.status==='Оглушён'?'selected':''}>Оглушён</option>
-                        <option ${p.status==='Испуган'?'selected':''}>Испуган</option>
-                        <option ${p.status==='Мёртв'?'selected':''}>Мёртв</option>
-                        <option ${p.status==='Сбежал'?'selected':''}>Сбежал</option>
+                        ${renderStatusOptions(p.status)}
                     </select>
                 </span>
-                <span>Комментарий: <input type="text" class="comment-input" value="${p.comment}" data-id="${p.id}"></span>
+
+                <span>
+                    Комментарий:
+                    <input type="text" class="comment-input"
+                        data-id="${p.id}"
+                        value="${p.notes || ''}">
+                </span>
             </div>
         `;
+
             container.appendChild(div);
         });
 
-        document.querySelectorAll('.hp-input').forEach(input => {
-            input.addEventListener('change', async (e) => {
-                const participantId = e.target.dataset.id;
-                const newHP = parseInt(e.target.value);
-                if (isNaN(newHP) || newHP < 0) return;
-                try {
-                    await fetch(`/api/v1/instances/${sceneId}/actor`, {
-                        method: 'PATCH',
-                        headers: {'Content-Type': 'application/json'},
-                        body: JSON.stringify({id: participantId, hp: newHP})
-                    });
-                    showNotification('HP обновлен', 'success');
-                    const p = participants.find(p=>p.id===participantId);
-                    if(p) p.currentHP = newHP;
-                } catch(err) {
-                    console.error(err);
-                    showNotification('Не удалось обновить HP', 'error');
-                }
-            });
+        bindActorInputs();
+    }
+
+    function renderStatusOptions(current) {
+        const statuses = [
+            'active','unconscious','stunned','fleeing','dead'
+        ];
+
+        return statuses.map(s =>
+            `<option value="${s}" ${s===current?'selected':''}>${s}</option>`
+        ).join('');
+    }
+
+    /* ---------- ACTIONS ---------- */
+
+    function bindActorInputs() {
+        document.querySelectorAll('.hp-input').forEach(i => {
+            i.onchange = () => updateActor(i.dataset.id, { hp: +i.value });
         });
 
-        document.querySelectorAll('.status-select').forEach(select => {
-            select.addEventListener('change', async (e) => {
-                const participantId = e.target.dataset.id;
-                const newStatus = e.target.value;
-                try {
-                    await fetch(`/api/v1/instances/${sceneId}/actor`, {
-                        method: 'PATCH',
-                        headers: {'Content-Type': 'application/json'},
-                        body: JSON.stringify({id: participantId, status: newStatus})
-                    });
-                    const p = participants.find(p=>p.id===participantId);
-                    if(p) p.status = newStatus;
-                } catch(err) {
-                    console.error(err);
-                    showNotification('Не удалось обновить статус', 'error');
-                }
-            });
+        document.querySelectorAll('.status-select').forEach(s => {
+            s.onchange = () => updateActor(s.dataset.id, { status: s.value });
         });
 
-        document.querySelectorAll('.comment-input').forEach(input => {
-            input.addEventListener('change', async (e) => {
-                const participantId = e.target.dataset.id;
-                const comment = e.target.value;
-                try {
-                    await fetch(`/api/v1/instances/${sceneId}/actor`, {
-                        method: 'PATCH',
-                        headers: {'Content-Type': 'application/json'},
-                        body: JSON.stringify({id: participantId, comment})
-                    });
-                    const p = participants.find(p=>p.id===participantId);
-                    if(p) p.comment = comment;
-                } catch(err) {
-                    console.error(err);
-                    showNotification('Не удалось обновить комментарий', 'error');
-                }
-            });
+        document.querySelectorAll('.comment-input').forEach(c => {
+            c.onchange = () => updateActor(c.dataset.id, { notes: c.value });
         });
     }
 
-    document.getElementById('next-turn-btn').addEventListener('click', async () => {
+    async function updateActor(id, payload) {
         try {
-            const res = await fetch(`/api/v1/instances/${sceneId}/next-turn`, { method:'POST' });
-            if (!res.ok) throw new Error('Ошибка следующего хода');
-            const data = await res.json();
-
-            // Формируем участников заново из пришедшего состояния
-            participants = [
-                ...(data.players || []).map(p => ({...p, type:'player', currentHP: p.currentHP ?? p.hp ?? 0, status: p.status ?? 'Активен', comment: p.comment ?? ''})),
-                ...(data.monsters || []).map(m => ({...m, type:'monster', currentHP: m.currentHP ?? m.hp ?? 0, status: m.status ?? 'Активен', comment: m.comment ?? ''}))
-            ];
-            currentTurn = data.current_turn ?? 0;
-            updateCurrentTurnDisplay();
-            renderParticipants();
-        } catch(err) {
-            console.error(err);
-            showNotification('Не удалось выполнить следующий ход', 'error');
+            await fetch(`/api/v1/instances/${sceneId}/actor`, {
+                method: 'PATCH',
+                headers: {'Content-Type':'application/json'},
+                body: JSON.stringify({ id, ...payload })
+            });
+        } catch {
+            showNotification('Ошибка обновления актёра', 'error');
         }
-    });
+    }
 
-    document.getElementById('pause-btn').addEventListener('click', async () => {
-        await fetch(`/api/v1/instances/${sceneId}/pause`, { method: 'POST' });
-        showNotification('Сцена на паузе', 'success');
-    });
+    /* ---------- TURN ---------- */
 
-    document.getElementById('finish-btn').addEventListener('click', async () => {
-        await fetch(`/api/v1/instances/${sceneId}/finish`, { method: 'POST' });
-        showNotification('Сцена завершена', 'success');
-    });
+    document.getElementById('next-turn-btn').onclick = async () => {
+        try {
+            const res = await fetch(`/api/v1/instances/${sceneId}/next-turn`, {
+                method: 'POST'
+            });
+            if (!res.ok) throw new Error();
+            instance = await res.json();
+            buildOrderedActors();
+            renderParticipants();
+            updateCurrentTurnDisplay();
+        } catch {
+            showNotification('Ошибка следующего хода', 'error');
+        }
+    };
 
-
-    // Инициализация страницы
     loadBattle();
 </script>
 
