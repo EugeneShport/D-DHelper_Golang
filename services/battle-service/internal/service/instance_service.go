@@ -5,7 +5,6 @@ import (
 	"battle-service/internal/storage"
 	"battle-service/pkg/models"
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"sort"
@@ -21,6 +20,7 @@ type InstanceService struct {
 	combatRepo   storage.CombatRepoInterface
 	sceneRepo    storage.SceneRepoInterface
 	cache        storage.Cache
+	combatServ   BattleServiceInterface
 }
 
 func NewInstanceService(
@@ -28,12 +28,14 @@ func NewInstanceService(
 	combatRepo storage.CombatRepoInterface,
 	sceneRepo storage.SceneRepoInterface,
 	cache storage.Cache,
+	combatServ BattleServiceInterface,
 ) *InstanceService {
 	return &InstanceService{
 		instanceRepo: instanceRepo,
 		combatRepo:   combatRepo,
 		sceneRepo:    sceneRepo,
 		cache:        cache,
+		combatServ:   combatServ,
 	}
 }
 
@@ -313,8 +315,8 @@ func (s *InstanceService) NextTurn(ctx context.Context, instanceID uuid.UUID, us
 	return inst, nil
 }
 
-// PauseScene помечает инстанс сцены как paused и сохраняет изменения в кэш и БД.
-func (s *InstanceService) PauseScene(ctx context.Context, instanceID uuid.UUID) error {
+// PauseInstance помечает инстанс сцены как paused и сохраняет изменения в кэш и БД.
+func (s *InstanceService) PauseInstance(ctx context.Context, instanceID uuid.UUID) error {
 	inst, err := s.loadInstance(ctx, instanceID)
 	if err != nil {
 		return fmt.Errorf("load instance: %w", err)
@@ -335,45 +337,23 @@ func (s *InstanceService) PauseScene(ctx context.Context, instanceID uuid.UUID) 
 	return nil
 }
 
-// FinishScene завершает инстанс: помечает статус finished и вызывает финальную запись в БД.
-func (s *InstanceService) FinishScene(ctx context.Context, instanceID uuid.UUID) error {
-	inst, err := s.loadInstance(ctx, instanceID)
+// FinishInstance завершает инстанс: помечает статус finished и вызывает финальную запись в БД.
+func (s *InstanceService) FinishInstance(ctx context.Context, instanceID uuid.UUID, userID uuid.UUID) error {
+	instance, err := s.loadInstance(ctx, instanceID)
 	if err != nil {
 		return fmt.Errorf("load instance: %w", err)
 	}
 
-	inst.Status = models.InstanceFinished
-	inst.UpdatedAt = time.Now()
+	instance.Status = models.InstanceFinished
+	instance.UpdatedAt = time.Now()
+	instance.CreatedBy = userID
 
-	if err := s.instanceRepo.FinishSceneInstance(ctx, instanceID); err != nil {
-		return fmt.Errorf("finish instance in repo: %w", err)
-	}
-
-	winner := determineWinner(inst)
-	summaryJSON, err := json.Marshal(inst)
-	if err != nil {
-		return fmt.Errorf("marshal summary: %w", err)
-	}
-	result := &models.CombatResult{
-		ID:         uuid.New(),
-		InstanceID: inst.ID,
-		TemplateID: inst.TemplateID,
-		CreatedBy:  inst.CreatedBy,
-		Winner:     winner,
-		Summary:    json.RawMessage(summaryJSON),
-		CreatedAt:  time.Now(),
-	}
-
-	if err := s.combatRepo.SaveCombatResult(ctx, result); err != nil {
-		return fmt.Errorf("save combat result: %w", err)
-	}
-
-	if err := s.instanceRepo.UpdateSceneInstance(ctx, inst); err != nil {
-		return fmt.Errorf("update instance after finish: %w", err)
+	if err := s.instanceRepo.UpdateSceneInstance(ctx, instance); err != nil {
+		return err
 	}
 
 	if err := s.cache.DeleteCachedSceneInstance(ctx, instanceID); err != nil {
-		return fmt.Errorf("finished but failed to delete cache: %w", err)
+		return err
 	}
 
 	return nil

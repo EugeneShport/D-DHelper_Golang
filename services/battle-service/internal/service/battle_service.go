@@ -47,7 +47,7 @@ func (s *BattleService) CalculateCombatResult(
 		return nil, fmt.Errorf("forbidden")
 	}
 
-	winner := determineWinner(instance)
+	winner := s.DetermineWinner(instance)
 
 	summaryJSON, err := json.Marshal(instance)
 	if err != nil {
@@ -124,30 +124,28 @@ func (s *BattleService) SearchMonsters(
 	return monsters, nil
 }
 
-// determineWinner — простая логика победителя
-func determineWinner(inst *models.SceneInstance) string {
+// DetermineWinner — простая логика победителя
+func (s *BattleService) DetermineWinner(instance *models.SceneInstance) string {
 	playersAlive := false
 	monstersAlive := false
 
-	for _, p := range inst.Players {
-		if p.HP > 0 {
+	for _, p := range instance.Players {
+		if p.HP > 0 && p.Status != "dead" {
 			playersAlive = true
-			break
 		}
 	}
-
-	for _, m := range inst.Monsters {
-		if m.CurrentHP > 0 {
+	for _, m := range instance.Monsters {
+		if m.CurrentHP > 0 && m.Status != "dead" {
 			monstersAlive = true
-			break
 		}
 	}
 
-	if playersAlive && !monstersAlive {
+	switch {
+	case playersAlive && !monstersAlive:
 		return "players"
-	}
-	if monstersAlive && !playersAlive {
+	case monstersAlive && !playersAlive:
 		return "monsters"
+	default:
+		return "draw"
 	}
-	return "draw"
 }

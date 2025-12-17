@@ -80,8 +80,8 @@ func main() {
 	combatRepo := storage.NewPostgresCombatResultsRepository(db)
 	cache := storage.NewRedisCache(rdb)
 
-	instanceService := service.NewInstanceService(instanceRepo, combatRepo, sceneRepo, cache)
 	battleService := service.NewBattleService(instanceRepo, combatRepo, cache, gwClient)
+	instanceService := service.NewInstanceService(instanceRepo, combatRepo, sceneRepo, cache, battleService)
 	sceneService := service.NewSceneService(sceneRepo, gwClient)
 
 	sceneHandler := handler.NewSceneTemplateHandler(sceneService)
