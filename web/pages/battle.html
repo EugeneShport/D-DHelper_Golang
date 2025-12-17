@@ -228,6 +228,7 @@
 
             instance = await res.json();
             buildOrderedActors();
+            renderSceneInfo();
             renderParticipants();
             updateCurrentTurnDisplay();
         } catch {
