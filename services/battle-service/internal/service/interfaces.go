@@ -28,8 +28,8 @@ type InstanceServiceInterface interface {
 	UpdateActor(ctx context.Context, instanceID uuid.UUID, input dto.UpdateActorDTO) error
 	UpdateInitiative(ctx context.Context, instanceID uuid.UUID, input dto.InitiativeDTO) error
 	NextTurn(ctx context.Context, instanceID uuid.UUID) (*models.SceneInstance, error)
-	PauseScene(ctx context.Context, instanceID uuid.UUID) error
-	FinishScene(ctx context.Context, instanceID uuid.UUID) error
+	PauseInstance(ctx context.Context, instanceID uuid.UUID) error
+	FinishInstance(ctx context.Context, instanceID uuid.UUID, userID uuid.UUID) error
 	SetPlayers(ctx context.Context, instanceID uuid.UUID, input dto.SetPlayersDTO) ([]models.PlayerInstance, error)
 }
 

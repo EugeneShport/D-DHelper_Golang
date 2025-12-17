@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Результат битвы</title>
+    <link rel="stylesheet" href="/static/css/main.css">
+</head>
+<body>
+
+<header>
+    <h1 id="scene-title">Результат битвы</h1>
+</header>
+
+<div class="container">
+    <a href="/pages/home.html" class="back-btn">← На главную</a>
+
+    <h1>Результаты боя</h1>
+
+    <div id="heroes-section">
+        <h2>Герои</h2>
+        <div id="heroes-list"></div>
+    </div>
+
+    <div id="monsters-section">
+        <h2>Монстры</h2>
+        <div id="monsters-list"></div>
+    </div>
+
+    <div id="battle-summary"></div>
+</div>
+
+<script>
+    const instId = new URLSearchParams(location.search).get('id');
+
+    async function loadBattleResult() {
+        try {
+            const res = await fetch(`/api/v1/instances/${instId}`);
+            if (!res.ok) throw new Error();
+            const instance = await res.json();
+
+            renderParticipants(instance);
+            renderSummary(instance);
+        } catch (err) {
+            console.error(err);
+            showNotification('Не удалось загрузить результаты', 'error');
+        }
+    }
+
+
+    function renderParticipants(instance) {
+        const heroesList = document.getElementById('heroes-list');
+        const monstersList = document.getElementById('monsters-list');
+
+        heroesList.innerHTML = '';
+        monstersList.innerHTML = '';
+
+        instance.players.forEach(p => {
+            heroesList.innerHTML += `
+            <div class="list-item">
+                <strong>${p.name}</strong>
+                | HP: ${p.hp}
+                | Статус: ${p.status}
+                | Комментарий: ${p.notes || ''}
+            </div>`;
+        });
+
+        instance.monsters.forEach(m => {
+            monstersList.innerHTML += `
+            <div class="list-item">
+                <strong>${m.name}</strong>
+                | HP: ${m.current_hp}
+                | Статус: ${m.status}
+                | Комментарий: ${m.notes || ''}
+                | EXP: ${m.experience}
+            </div>`;
+        });
+    }
+
+    function renderSummary(instance) {
+        const summary = document.getElementById('battle-summary');
+
+        const playersAlive = instance.players.some(
+            p => p.hp > 0 && p.status !== 'dead'
+        );
+
+        const monstersAlive = instance.monsters.some(
+            m => m.current_hp > 0 && m.status !== 'dead'
+        );
+
+        let winner = 'draw';
+        if (playersAlive && !monstersAlive) winner = 'players';
+        if (monstersAlive && !playersAlive) winner = 'monsters';
+
+        let expEarned = 0;
+        if (winner === 'players') {
+            expEarned = instance.monsters
+                .filter(m => m.current_hp <= 0 || m.status === 'dead')
+                .reduce((sum, m) => sum + (m.experience || 0), 0);
+        }
+
+        summary.innerHTML = `
+        <h3>Победитель: ${winner}</h3>
+        ${winner === 'players'
+            ? `<p>Заработанный EXP: ${expEarned}</p>`
+            : ''}
+    `;
+    }
+
+
+    loadBattleResult();
+</script>
+</body>
+</html>

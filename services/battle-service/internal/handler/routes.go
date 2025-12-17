@@ -45,5 +45,6 @@ func SetupRoutes(r *gin.RouterGroup, h *Handlers) {
 	battle := r.Group("/battle")
 	{
 		battle.POST("/:instanceID/save-result", h.Battle.SaveResult)
+		battle.POST("/combat-results/:resultId", h.Battle.GetResults)
 	}
 }

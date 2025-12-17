@@ -217,7 +217,19 @@
         }
     }
 
-    /* ---------- TURN ---------- */
+    document.getElementById('finish-btn').onclick = async () => {
+        try {
+            const res = await fetch(`/api/v1/instances/${sceneId}/finish`, {
+                method: 'POST'
+            });
+            if (!res.ok) throw new Error();
+
+            location.href = `/pages/battle-result.html?id=${sceneId}`;
+        } catch {
+            showNotification('Ошибка завершения сцены', 'error');
+        }
+    };
+
 
     document.getElementById('next-turn-btn').onclick = async () => {
         try {
@@ -235,6 +247,9 @@
             showNotification('Ошибка следующего хода', 'error');
         }
     };
+
+
+
 
     loadBattle();
 </script>

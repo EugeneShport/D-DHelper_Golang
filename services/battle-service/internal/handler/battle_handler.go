@@ -2,9 +2,10 @@ package handler
 
 import (
 	"battle-service/internal/service"
+	"net/http"
+
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
-	"net/http"
 )
 
 type BattleHandler struct {
@@ -29,6 +30,33 @@ func NewBattleHandler(s *service.BattleService, i *service.InstanceService) *Bat
 // @Failure 500 {object} map[string]string "Внутренняя ошибка сервера"
 // @Router /battle/{instanceID}/save-result [post]
 func (h *BattleHandler) SaveResult(c *gin.Context) {
+	userID, ok := GetUserID(c)
+	if !ok {
+		return
+	}
+
+	instID, err := uuid.Parse(c.Param("instanceID"))
+	if err != nil {
+		RespondError(c, http.StatusBadRequest, err)
+		return
+	}
+
+	instance, err := h.instServ.GetSceneInstance(c.Request.Context(), instID)
+	if err != nil {
+		RespondError(c, http.StatusInternalServerError, err)
+		return
+	}
+
+	result, err := h.service.SaveCombatResult(c.Request.Context(), instance, userID)
+	if err != nil {
+		RespondError(c, http.StatusInternalServerError, err)
+		return
+	}
+
+	RespondOK(c, result)
+}
+
+func (h *BattleHandler) GetResults(c *gin.Context) {
 	userID, ok := GetUserID(c)
 	if !ok {
 		return
