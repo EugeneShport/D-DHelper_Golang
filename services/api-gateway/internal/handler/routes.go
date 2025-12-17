@@ -5,9 +5,10 @@ import (
 	"api-gateway/internal/config"
 	"api-gateway/internal/middleware"
 	"api-gateway/internal/service"
-
 	"github.com/gin-gonic/gin"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
+	swaggerFiles "github.com/swaggo/files"
+	ginSwagger "github.com/swaggo/gin-swagger"
 )
 
 // SetupRoutes — единственное место, где описана вся карта API
@@ -23,9 +24,12 @@ func SetupRoutes(r *gin.Engine, h *Handlers, cfg *config.Config, authService *se
 	r.GET("/status", h.Root.Status)
 	r.GET("/metrics", gin.WrapH(promhttp.Handler()))
 
+	r.GET("/swagger/gateway/*any", ginSwagger.WrapHandler(swaggerFiles.Handler))
+
 	// Публичные роуты — без авторизации
 	v1Public := r.Group("/v1")
 	{
+
 		v1Public.POST("/register", h.Auth.Register)
 		v1Public.POST("/login", h.Auth.Login)
 		v1Public.GET("/monsters/:id", ProxyTo(cfg.SheetServiceURL))
@@ -51,36 +55,25 @@ func SetupRoutes(r *gin.Engine, h *Handlers, cfg *config.Config, authService *se
 		}
 
 		// === Прокси в Battle Service ===
-		templates := api.Group("/templates")
-		{
-			templates.GET("", ProxyTo(cfg.BattleServiceURL))                       // GET    /v1/templates
-			templates.GET("/", ProxyTo(cfg.BattleServiceURL))                      // GET    /v1/templates/
-			templates.GET("/available", ProxyTo(cfg.BattleServiceURL))             // GET    /v1/templates/available
-			templates.GET("/:templateID", ProxyTo(cfg.BattleServiceURL))           // GET    /v1/templates/:templateID
-			templates.POST("", ProxyTo(cfg.BattleServiceURL))                      // POST   /v1/templates
-			templates.POST("/", ProxyTo(cfg.BattleServiceURL))                     // POST   /v1/templates/
-			templates.PATCH("/:templateID", ProxyTo(cfg.BattleServiceURL))         // PATCH  /v1/templates/:templateID
-			templates.DELETE("/:templateID", ProxyTo(cfg.BattleServiceURL))        // DELETE /v1/templates/:templateID
-			templates.POST("/:templateID/activate", ProxyTo(cfg.BattleServiceURL)) // POST /v1/templates/:templateID/activate
-		}
+		// Сцены
+		api.GET("/scenes", ProxyTo(cfg.BattleServiceURL))
+		api.POST("/scenes", ProxyTo(cfg.BattleServiceURL))
+		api.GET("/scenes/:id", ProxyTo(cfg.BattleServiceURL))
+		api.PATCH("/scenes/:id", ProxyTo(cfg.BattleServiceURL))
+		api.DELETE("/scenes/:id", ProxyTo(cfg.BattleServiceURL))
 
-		// ---- Scene Instances ----
-		instances := api.Group("/instances")
-		{
-			instances.GET("/:instanceID", ProxyTo(cfg.BattleServiceURL))              // GET    /v1/instances/:instanceID
-			instances.PATCH("/:instanceID/actor", ProxyTo(cfg.BattleServiceURL))      // PATCH  /v1/instances/:instanceID/actor
-			instances.PATCH("/:instanceID/initiative", ProxyTo(cfg.BattleServiceURL)) // PATCH /v1/instances/:instanceID/initiative
-			instances.POST("/:instanceID/next-turn", ProxyTo(cfg.BattleServiceURL))   // POST   /v1/instances/:instanceID/next-turn
-			instances.POST("/:instanceID/pause", ProxyTo(cfg.BattleServiceURL))       // POST   /v1/instances/:instanceID/pause
-			instances.POST("/:instanceID/finish", ProxyTo(cfg.BattleServiceURL))      // POST   /v1/instances/:instanceID/finish
-			instances.PATCH("/:instanceID/players", ProxyTo(cfg.BattleServiceURL))    // PATCH /v1/instances/:instanceID/players
-		}
+		// Участники сцены
+		api.GET("/scenes/:id/participants", ProxyTo(cfg.BattleServiceURL))
 
-		// ---- Battle ----
-		battle := api.Group("/battle")
-		{
-			battle.POST("/:instanceID/save-result", ProxyTo(cfg.BattleServiceURL)) // POST /v1/battle/:instanceID/save-result
-		}
+		// Битва
+		api.POST("/scenes/:id/start", ProxyTo(cfg.BattleServiceURL))
+		api.GET("/scenes/:id/battle", ProxyTo(cfg.BattleServiceURL))
+		api.POST("/scenes/:id/next-turn", ProxyTo(cfg.BattleServiceURL))
+		api.POST("/scenes/:id/pause", ProxyTo(cfg.BattleServiceURL))
+		api.POST("/scenes/:id/complete", ProxyTo(cfg.BattleServiceURL))
+
+		// HP участников
+		api.PATCH("/participants/:id/hp", ProxyTo(cfg.BattleServiceURL))
 	}
 
 	// === Админка (в будущем) ===

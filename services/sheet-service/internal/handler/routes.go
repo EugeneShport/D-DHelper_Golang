@@ -1,6 +1,8 @@
 package handler
 
 import (
+	swaggerFiles "github.com/swaggo/files"
+	ginSwagger "github.com/swaggo/gin-swagger"
 	"sheet-service/internal/middleware"
 
 	"github.com/gin-gonic/gin"
@@ -28,7 +30,7 @@ func SetupRoutes(r *gin.Engine, h *Handler) {
 		EnableOpenMetrics: true,
 	})))
 	r.GET("/health", h.Health)
-
+	r.GET("/swagger/sheet/*any", ginSwagger.WrapHandler(swaggerFiles.Handler))
 	// === API v1 ===
 	v1 := r.Group("/v1")
 	{

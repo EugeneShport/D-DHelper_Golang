@@ -17,12 +17,25 @@ func NewRootHandler() *RootHandler {
 	return &RootHandler{}
 }
 
-// Health — GET /health
+// Health godoc
+// @Summary Проверка живости gateway
+// @Tags system
+// @Produce json
+// @Success 200 {object} map[string]string
+// @Router /health [get]
 func (h *RootHandler) Health(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"status": "ok"})
 }
 
 // Status — GET /status (проверка всех сервисов)
+
+// Status godoc
+// @Summary Проверка всех сервисов
+// @Tags system
+// @Produce json
+// @Success 200 {object} map[string]string
+// @Failure 503 {object} map[string]string
+// @Router /status [get]
 func (h *RootHandler) Status(c *gin.Context) {
 	cfg := config.Load()
 	status := map[string]string{

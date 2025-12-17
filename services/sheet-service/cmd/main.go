@@ -1,3 +1,14 @@
+// @title Sheet Service API
+// @version 1.0
+// @description Сервис для работы с монстрами (Sheet Service)
+// @host localhost:8082
+// @BasePath /
+// @schemes http
+
+// @securityDefinitions.apikey SessionAuth
+// @in cookie
+// @name session_id
+
 package main
 
 import (
@@ -14,6 +25,8 @@ import (
 	"sheet-service/internal/service"
 	"sheet-service/internal/storage"
 	migration "sheet-service/migrations"
+
+	_ "sheet-service/docs"
 )
 
 func main() {

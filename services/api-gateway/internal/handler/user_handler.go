@@ -2,10 +2,11 @@
 package handler
 
 import (
+	"api-gateway/internal/service"
+
 	"net/http"
 	"strconv"
 
-	"api-gateway/internal/service"
 	"github.com/gin-gonic/gin"
 )
 
@@ -19,6 +20,15 @@ func NewUserHandler(s *service.UserService) *UserHandler {
 }
 
 // POST /v1/users — создание пользователя (дублирует register, но для админа)
+
+// CreateUser godoc
+// @Summary Создание пользователя
+// @Tags users
+// @Accept json
+// @Produce json
+// @Security SessionAuth
+// @Success 201 {object} map[string]interface{}
+// @Router /v1/users [post]
 func (h *UserHandler) CreateUser(c *gin.Context) {
 	var req struct {
 		Username string `json:"username" binding:"required"`
@@ -46,6 +56,17 @@ func (h *UserHandler) CreateUser(c *gin.Context) {
 //
 //	?id=123                 → один пользователь
 //	?limit=10&offset=0       → пагинация
+
+// GetUsers godoc
+// @Summary Получение пользователей
+// @Tags users
+// @Produce json
+// @Param id query string false "ID пользователя"
+// @Param limit query int false "Лимит"
+// @Param offset query int false "Смещение"
+// @Security SessionAuth
+// @Success 200 {array} map[string]interface{}
+// @Router /v1/users [get]
 func (h *UserHandler) GetUsers(c *gin.Context) {
 	id := c.Query("id")
 	if id != "" {
@@ -91,6 +112,16 @@ func (h *UserHandler) GetUsers(c *gin.Context) {
 }
 
 // PUT /v1/users?id=123 — обновление пользователя
+
+// UpdateUser godoc
+// @Summary Обновление пользователя
+// @Tags users
+// @Accept json
+// @Produce json
+// @Param id query string true "ID пользователя"
+// @Security SessionAuth
+// @Success 200 {object} map[string]interface{}
+// @Router /v1/users [put]
 func (h *UserHandler) UpdateUser(c *gin.Context) {
 	id := c.Query("id")
 	if id == "" {
@@ -124,6 +155,14 @@ func (h *UserHandler) UpdateUser(c *gin.Context) {
 }
 
 // DELETE /v1/users?id=123
+
+// DeleteUser godoc
+// @Summary Удаление пользователя
+// @Tags users
+// @Param id query string true "ID пользователя"
+// @Security SessionAuth
+// @Success 204
+// @Router /v1/users [delete]
 func (h *UserHandler) DeleteUser(c *gin.Context) {
 	id := c.Query("id")
 	if id == "" {

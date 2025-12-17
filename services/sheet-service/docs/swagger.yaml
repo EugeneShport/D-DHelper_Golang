@@ -1,0 +1,239 @@
+basePath: /
+definitions:
+  dto.MonsterCreateDTO:
+    properties:
+      ac:
+        type: integer
+      cha:
+        type: integer
+      con:
+        type: integer
+      createdBy:
+        type: string
+      description:
+        type: string
+      dex:
+        type: integer
+      experience:
+        type: integer
+      int:
+        type: integer
+      maxHP:
+        type: integer
+      name:
+        type: string
+      status:
+        type: string
+      str:
+        type: integer
+      wis:
+        type: integer
+    type: object
+  dto.MonsterUpdateDTO:
+    properties:
+      ac:
+        type: integer
+      cha:
+        type: integer
+      con:
+        type: integer
+      description:
+        type: string
+      dex:
+        type: integer
+      experience:
+        type: integer
+      int:
+        type: integer
+      maxHP:
+        type: integer
+      name:
+        type: string
+      status:
+        type: string
+      str:
+        type: integer
+      wis:
+        type: integer
+    type: object
+host: localhost:8082
+info:
+  contact: {}
+  description: Сервис для работы с монстрами (Sheet Service)
+  title: Sheet Service API
+  version: "1.0"
+paths:
+  /health:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Проверка живости сервиса
+      tags:
+      - system
+  /monsters:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              additionalProperties: true
+              type: object
+            type: array
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - SessionAuth: []
+      summary: Получение всех монстров пользователя
+      tags:
+      - monsters
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Данные монстра
+        in: body
+        name: monster
+        required: true
+        schema:
+          $ref: '#/definitions/dto.MonsterCreateDTO'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            additionalProperties: true
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - SessionAuth: []
+      summary: Создание нового монстра
+      tags:
+      - monsters
+  /monsters/{id}:
+    delete:
+      parameters:
+      - description: ID монстра
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: No Content
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - SessionAuth: []
+      summary: Удаление монстра
+      tags:
+      - monsters
+    get:
+      parameters:
+      - description: ID монстра
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Получение монстра по ID
+      tags:
+      - monsters
+    patch:
+      consumes:
+      - application/json
+      parameters:
+      - description: ID монстра
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Данные для обновления
+        in: body
+        name: monster
+        required: true
+        schema:
+          $ref: '#/definitions/dto.MonsterUpdateDTO'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - SessionAuth: []
+      summary: Обновление монстра
+      tags:
+      - monsters
+schemes:
+- http
+securityDefinitions:
+  SessionAuth:
+    in: cookie
+    name: session_id
+    type: apiKey
+swagger: "2.0"

@@ -20,7 +20,17 @@ func NewAuthHandler(us *service.UserService, as *service.AuthService) *AuthHandl
 	}
 }
 
-// POST /v1/register
+// Register godoc
+// @Summary Регистрация пользователя
+// @Tags auth
+// @Accept application/x-www-form-urlencoded
+// @Produce json
+// @Param username formData string true "Имя пользователя"
+// @Param password formData string true "Пароль (минимум 6 символов)"
+// @Param email formData string true "Email"
+// @Success 201 {object} map[string]string "status: ok"
+// @Failure 400 {object} map[string]string "Некорректные данные"
+// @Router /v1/register [post]
 func (h *AuthHandler) Register(c *gin.Context) {
 	var req struct {
 		Username string `form:"username" binding:"required"`
@@ -42,7 +52,15 @@ func (h *AuthHandler) Register(c *gin.Context) {
 	c.JSON(http.StatusCreated, gin.H{"status": "ok"})
 }
 
-// POST /v1/login
+// Login godoc
+// @Summary Вход пользователя
+// @Tags auth
+// @Accept json
+// @Produce json
+// @Param credentials body object true "Учётные данные"
+// @Success 200 {object} map[string]string "login success"
+// @Failure 401 {object} map[string]string "invalid credentials"
+// @Router /v1/login [post]
 func (h *AuthHandler) Login(c *gin.Context) {
 	var req struct {
 		Username string `json:"username" form:"username" binding:"required"`
@@ -70,13 +88,24 @@ func (h *AuthHandler) Login(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"message": "login success"})
 }
 
-// POST /v1/logout
+// Logout godoc
+// @Summary Выход пользователя
+// @Tags auth
+// @Security SessionAuth
+// @Router /v1/logout [post]
 func (h *AuthHandler) Logout(c *gin.Context) {
 	h.AuthService.DeleteSession(c.Request.Context(), c.Writer, c.Request)
 	c.Redirect(http.StatusFound, "/pages/login.html")
 }
 
-// GET /v1/auth/validate
+// ValidateSession godoc
+// @Summary Проверка сессии
+// @Tags auth
+// @Produce json
+// @Security SessionAuth
+// @Success 200 {object} map[string]string
+// @Failure 401 {object} map[string]string
+// @Router /v1/auth/validate [get]
 func (h *AuthHandler) ValidateSession(c *gin.Context) {
 	cookie, err := c.Cookie("session_id")
 	if err != nil || cookie == "" {
@@ -99,7 +128,12 @@ type ProfilePageData struct {
 	Username string
 }
 
-// GET /v1/profile
+// Profile godoc
+// @Summary Профиль пользователя
+// @Tags auth
+// @Security SessionAuth
+// @Produce text/html
+// @Router /v1/profile [get]
 func (h *AuthHandler) Profile(c *gin.Context) {
 	sessionID, err := c.Cookie("session_id")
 	if err != nil || sessionID == "" {
