@@ -1,3 +1,11 @@
+// @title Battle Service API
+// @version 1.0
+// @description API сервиса боёв и сцен
+// @BasePath /v1
+// @securityDefinitions.apikey SessionAuth
+// @in header
+// @name X-User-Id
+
 package main
 
 import (
@@ -23,6 +31,8 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/collectors"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
+
+	_ "battle-service/docs"
 )
 
 type InstanceService struct {
@@ -117,6 +127,8 @@ func main() {
 
 	// Health
 	r.GET("/health", handlers.Health.Health)
+
+	// Swagger
 
 	// API
 	api := r.Group("/v1")

@@ -20,6 +20,16 @@ func NewSceneInstanceHandler(s *service.InstanceService) *SceneInstanceHandler {
 	return &SceneInstanceHandler{service: s}
 }
 
+// GetInstanceByID godoc
+// @Summary Получить экземпляр сцены по ID
+// @Tags scene-instances
+// @Produce json
+// @Security SessionAuth
+// @Param instanceID path string true "ID экземпляра сцены"
+// @Success 200 {object} map[string]interface{}
+// @Failure 400 {object} map[string]string
+// @Failure 404 {object} map[string]string
+// @Router /instances/{instanceID} [get]
 func (h *SceneInstanceHandler) GetInstanceByID(c *gin.Context) {
 	instID, err := uuid.Parse(c.Param("instanceID"))
 	if err != nil {
@@ -36,6 +46,18 @@ func (h *SceneInstanceHandler) GetInstanceByID(c *gin.Context) {
 	RespondOK(c, instance)
 }
 
+// UpdateActor godoc
+// @Summary Обновить актёра в сцене
+// @Tags scene-instances
+// @Accept json
+// @Produce json
+// @Security SessionAuth
+// @Param instanceID path string true "ID экземпляра сцены"
+// @Param actor body dto.UpdateActorDTO true "Данные актёра"
+// @Success 200 {object} map[string]bool
+// @Failure 400 {object} map[string]string
+// @Failure 500 {object} map[string]string
+// @Router /instances/{instanceID}/actor [patch]
 func (h *SceneInstanceHandler) UpdateActor(c *gin.Context) {
 	instID, err := uuid.Parse(c.Param("instanceID"))
 	if err != nil {
@@ -56,6 +78,18 @@ func (h *SceneInstanceHandler) UpdateActor(c *gin.Context) {
 	RespondOK(c, gin.H{"updated": true})
 }
 
+// SetInitiative godoc
+// @Summary Установить инициативу
+// @Tags scene-instances
+// @Accept json
+// @Produce json
+// @Security SessionAuth
+// @Param instanceID path string true "ID экземпляра сцены"
+// @Param initiative body dto.InitiativeDTO true "Инициатива участников"
+// @Success 200 {object} map[string]bool
+// @Failure 400 {object} map[string]string
+// @Failure 500 {object} map[string]string
+// @Router /instances/{instanceID}/initiative [patch]
 func (h *SceneInstanceHandler) SetInitiative(c *gin.Context) {
 	instanceID, err := uuid.Parse(c.Param("instanceID"))
 	if err != nil {
@@ -83,6 +117,16 @@ func (h *SceneInstanceHandler) SetInitiative(c *gin.Context) {
 	RespondOK(c, gin.H{"saved": true})
 }
 
+// NextTurn godoc
+// @Summary Перейти к следующему ходу
+// @Tags scene-instances
+// @Produce json
+// @Security SessionAuth
+// @Param instanceID path string true "ID экземпляра сцены"
+// @Success 200 {object} map[string]interface{}
+// @Failure 400 {object} map[string]string
+// @Failure 500 {object} map[string]string
+// @Router /instances/{instanceID}/next-turn [post]
 func (h *SceneInstanceHandler) NextTurn(c *gin.Context) {
 	instID, err := uuid.Parse(c.Param("instanceID"))
 	if err != nil {
@@ -101,6 +145,16 @@ func (h *SceneInstanceHandler) NextTurn(c *gin.Context) {
 	RespondOK(c, inst)
 }
 
+// PauseScene godoc
+// @Summary Поставить сцену на паузу
+// @Tags scene-instances
+// @Produce json
+// @Security SessionAuth
+// @Param instanceID path string true "ID экземпляра сцены"
+// @Success 200 {object} map[string]bool
+// @Failure 400 {object} map[string]string
+// @Failure 500 {object} map[string]string
+// @Router /instances/{instanceID}/pause [post]
 func (h *SceneInstanceHandler) PauseScene(c *gin.Context) {
 	instID, err := uuid.Parse(c.Param("instanceID"))
 	if err != nil {
@@ -116,6 +170,16 @@ func (h *SceneInstanceHandler) PauseScene(c *gin.Context) {
 	RespondOK(c, gin.H{"paused": true})
 }
 
+// FinishScene godoc
+// @Summary Завершить сцену
+// @Tags scene-instances
+// @Produce json
+// @Security SessionAuth
+// @Param instanceID path string true "ID экземпляра сцены"
+// @Success 200 {object} map[string]bool
+// @Failure 400 {object} map[string]string
+// @Failure 500 {object} map[string]string
+// @Router /instances/{instanceID}/finish [post]
 func (h *SceneInstanceHandler) FinishScene(c *gin.Context) {
 	instID, err := uuid.Parse(c.Param("instanceID"))
 	if err != nil {
@@ -131,6 +195,17 @@ func (h *SceneInstanceHandler) FinishScene(c *gin.Context) {
 	RespondOK(c, gin.H{"finish": true})
 }
 
+// @Summary Активировать шаблон сцены
+// @Tags scene-instances
+// @Accept json
+// @Produce json
+// @Security SessionAuth
+// @Param templateID path string true "ID шаблона сцены"
+// @Param activate body dto.ActivateSceneDTO true "Параметры активации"
+// @Success 200 {object} map[string]string
+// @Failure 400 {object} map[string]string
+// @Failure 500 {object} map[string]string
+// @Router /templates/{templateID}/activate [post]
 func (h *SceneInstanceHandler) Activate(c *gin.Context) {
 	userID, ok := GetUserID(c)
 	if !ok {
@@ -176,6 +251,18 @@ func (h *SceneInstanceHandler) Activate(c *gin.Context) {
 	RespondOK(c, gin.H{"instanceId": instanceID})
 }
 
+// SetPlayers godoc
+// @Summary Установить игроков сцены
+// @Tags scene-instances
+// @Accept json
+// @Produce json
+// @Security SessionAuth
+// @Param instanceID path string true "ID экземпляра сцены"
+// @Param players body dto.SetPlayersDTO true "Игроки сцены"
+// @Success 200 {object} map[string]interface{}
+// @Failure 400 {object} map[string]string
+// @Failure 500 {object} map[string]string
+// @Router /instances/{instanceID}/players [patch]
 func (h *SceneInstanceHandler) SetPlayers(c *gin.Context) {
 	instanceIDStr := c.Param("instanceID")
 

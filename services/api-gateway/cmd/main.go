@@ -1,12 +1,23 @@
+// @title API Gateway
+// @version 1.0
+// @description API Gateway
+
+// @host localhost:8080
+// @BasePath /
+
+// @securityDefinitions.apikey SessionAuth
+// @in cookie
+// @name session_id
+
 package main
 
 import (
+	_ "api-gateway/docs"
 	"api-gateway/internal/config"
 	"api-gateway/internal/handler"
 	"api-gateway/internal/service"
 	"api-gateway/internal/storage"
 	migration "api-gateway/migrations"
-
 	"github.com/gin-gonic/gin"
 
 	"context"

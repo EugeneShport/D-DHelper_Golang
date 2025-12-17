@@ -1,0 +1,777 @@
+basePath: /v1
+definitions:
+  dto.ActivateSceneDTO:
+    properties:
+      players:
+        items:
+          $ref: '#/definitions/dto.PlayerInitDTO'
+        type: array
+    type: object
+  dto.CreateSceneTemplateDTO:
+    properties:
+      accessStatus:
+        $ref: '#/definitions/models.AccessStatus'
+      description:
+        type: string
+      maxPlayers:
+        type: integer
+      monsters:
+        items:
+          $ref: '#/definitions/dto.CreateSceneTemplateMonsterDTO'
+        type: array
+      name:
+        type: string
+    required:
+    - maxPlayers
+    - monsters
+    - name
+    type: object
+  dto.CreateSceneTemplateMonsterDTO:
+    properties:
+      count:
+        minimum: 1
+        type: integer
+      id:
+        type: string
+    required:
+    - count
+    - id
+    type: object
+  dto.InitiativeDTO:
+    properties:
+      actors:
+        items:
+          properties:
+            id:
+              type: string
+            initiative:
+              type: integer
+          type: object
+        type: array
+    type: object
+  dto.PlayerInitDTO:
+    properties:
+      hp:
+        type: integer
+      name:
+        type: string
+      note:
+        type: string
+    type: object
+  dto.PlayerInstanceDTO:
+    properties:
+      hp:
+        type: integer
+      id:
+        type: string
+      initiative:
+        type: integer
+      name:
+        type: string
+      notes:
+        type: string
+    type: object
+  dto.SceneTemplateUpdateDTO:
+    properties:
+      accessStatus:
+        $ref: '#/definitions/models.AccessStatus'
+      description:
+        type: string
+      maxPlayers:
+        type: integer
+      name:
+        type: string
+    type: object
+  dto.SetPlayersDTO:
+    properties:
+      players:
+        items:
+          $ref: '#/definitions/dto.PlayerInstanceDTO'
+        type: array
+    type: object
+  dto.UpdateActorDTO:
+    properties:
+      hp:
+        type: integer
+      id:
+        type: string
+      notes:
+        type: string
+      status:
+        $ref: '#/definitions/models.ActorStatus'
+    type: object
+  models.AccessStatus:
+    enum:
+    - private
+    - public
+    type: string
+    x-enum-varnames:
+    - AccessPrivate
+    - AccessPublic
+  models.ActorStatus:
+    enum:
+    - active
+    - unconscious
+    - dead
+    - fleeing
+    - stunned
+    - poisoned
+    type: string
+    x-enum-varnames:
+    - ActorActive
+    - ActorUnconscious
+    - ActorDead
+    - ActorFleeing
+    - ActorStunned
+    - ActorPoisoned
+info:
+  contact: {}
+  description: API сервиса боёв и сцен
+  title: Battle Service API
+  version: "1.0"
+paths:
+  /battle/{instanceID}/save-result:
+    post:
+      description: Завершает бой и сохраняет результат для текущего пользователя
+      parameters:
+      - description: ID инстанса сцены
+        in: path
+        name: instanceID
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Результат боя сохранён
+          schema:
+            additionalProperties: true
+            type: object
+        "400":
+          description: Некорректный instanceID
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "401":
+          description: Пользователь не авторизован
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: Внутренняя ошибка сервера
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - SessionAuth: []
+      summary: Сохранить результат боя
+      tags:
+      - battle
+  /health:
+    get:
+      description: Проверяет доступность Postgres и Redis
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Сервис работает
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: Один из сервисов недоступен
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Проверка состояния сервиса
+      tags:
+      - system
+  /instances/{instanceID}:
+    get:
+      parameters:
+      - description: ID экземпляра сцены
+        in: path
+        name: instanceID
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - SessionAuth: []
+      summary: Получить экземпляр сцены по ID
+      tags:
+      - scene-instances
+  /instances/{instanceID}/actor:
+    patch:
+      consumes:
+      - application/json
+      parameters:
+      - description: ID экземпляра сцены
+        in: path
+        name: instanceID
+        required: true
+        type: string
+      - description: Данные актёра
+        in: body
+        name: actor
+        required: true
+        schema:
+          $ref: '#/definitions/dto.UpdateActorDTO'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties:
+              type: boolean
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - SessionAuth: []
+      summary: Обновить актёра в сцене
+      tags:
+      - scene-instances
+  /instances/{instanceID}/finish:
+    post:
+      parameters:
+      - description: ID экземпляра сцены
+        in: path
+        name: instanceID
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties:
+              type: boolean
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - SessionAuth: []
+      summary: Завершить сцену
+      tags:
+      - scene-instances
+  /instances/{instanceID}/initiative:
+    patch:
+      consumes:
+      - application/json
+      parameters:
+      - description: ID экземпляра сцены
+        in: path
+        name: instanceID
+        required: true
+        type: string
+      - description: Инициатива участников
+        in: body
+        name: initiative
+        required: true
+        schema:
+          $ref: '#/definitions/dto.InitiativeDTO'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties:
+              type: boolean
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - SessionAuth: []
+      summary: Установить инициативу
+      tags:
+      - scene-instances
+  /instances/{instanceID}/next-turn:
+    post:
+      parameters:
+      - description: ID экземпляра сцены
+        in: path
+        name: instanceID
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - SessionAuth: []
+      summary: Перейти к следующему ходу
+      tags:
+      - scene-instances
+  /instances/{instanceID}/pause:
+    post:
+      parameters:
+      - description: ID экземпляра сцены
+        in: path
+        name: instanceID
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties:
+              type: boolean
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - SessionAuth: []
+      summary: Поставить сцену на паузу
+      tags:
+      - scene-instances
+  /instances/{instanceID}/players:
+    patch:
+      consumes:
+      - application/json
+      parameters:
+      - description: ID экземпляра сцены
+        in: path
+        name: instanceID
+        required: true
+        type: string
+      - description: Игроки сцены
+        in: body
+        name: players
+        required: true
+        schema:
+          $ref: '#/definitions/dto.SetPlayersDTO'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - SessionAuth: []
+      summary: Установить игроков сцены
+      tags:
+      - scene-instances
+  /monsters/:
+    get:
+      description: Возвращает всех доступных монстров
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              additionalProperties: true
+              type: object
+            type: array
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - SessionAuth: []
+      summary: Получить список монстров
+      tags:
+      - monsters
+  /monsters/{id}:
+    get:
+      parameters:
+      - description: ID монстра
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - SessionAuth: []
+      summary: Получить монстра по ID
+      tags:
+      - monsters
+  /monsters/search:
+    get:
+      description: Поиск по имени или описанию
+      parameters:
+      - description: Поисковый запрос
+        in: query
+        name: q
+        type: string
+      - description: Альтернативное имя параметра
+        in: query
+        name: search
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              additionalProperties: true
+              type: object
+            type: array
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - SessionAuth: []
+      summary: Поиск монстров
+      tags:
+      - monsters
+  /templates/:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              additionalProperties: true
+              type: object
+            type: array
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - SessionAuth: []
+      summary: Получить мои шаблоны сцен
+      tags:
+      - scene-templates
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Данные шаблона
+        in: body
+        name: template
+        required: true
+        schema:
+          $ref: '#/definitions/dto.CreateSceneTemplateDTO'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - SessionAuth: []
+      summary: Создать шаблон сцены
+      tags:
+      - scene-templates
+  /templates/{templateID}:
+    delete:
+      parameters:
+      - description: ID шаблона
+        in: path
+        name: templateID
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties:
+              type: boolean
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - SessionAuth: []
+      summary: Удалить шаблон сцены
+      tags:
+      - scene-templates
+    get:
+      parameters:
+      - description: ID шаблона
+        in: path
+        name: templateID
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - SessionAuth: []
+      summary: Получить шаблон сцены
+      tags:
+      - scene-templates
+    patch:
+      consumes:
+      - application/json
+      parameters:
+      - description: ID шаблона
+        in: path
+        name: templateID
+        required: true
+        type: string
+      - description: Обновляемые поля
+        in: body
+        name: template
+        required: true
+        schema:
+          $ref: '#/definitions/dto.SceneTemplateUpdateDTO'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - SessionAuth: []
+      summary: Обновить шаблон сцены
+      tags:
+      - scene-templates
+  /templates/{templateID}/activate:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: ID шаблона сцены
+        in: path
+        name: templateID
+        required: true
+        type: string
+      - description: Параметры активации
+        in: body
+        name: activate
+        required: true
+        schema:
+          $ref: '#/definitions/dto.ActivateSceneDTO'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - SessionAuth: []
+      summary: Активировать шаблон сцены
+      tags:
+      - scene-instances
+  /templates/available:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              additionalProperties: true
+              type: object
+            type: array
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - SessionAuth: []
+      summary: Получить доступные шаблоны сцен
+      tags:
+      - scene-templates
+securityDefinitions:
+  SessionAuth:
+    in: header
+    name: X-User-Id
+    type: apiKey
+swagger: "2.0"

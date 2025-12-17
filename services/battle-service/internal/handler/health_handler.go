@@ -22,6 +22,14 @@ func NewHealthHandler(db *sql.DB, rdb *redis.Client) *HealthHandler {
 	}
 }
 
+// Health godoc
+// @Summary Проверка состояния сервиса
+// @Description Проверяет доступность Postgres и Redis
+// @Tags system
+// @Produce json
+// @Success 200 {object} map[string]string "Сервис работает"
+// @Failure 500 {object} map[string]string "Один из сервисов недоступен"
+// @Router /health [get]
 func (h *HealthHandler) Health(c *gin.Context) {
 	if err := h.DB.Ping(); err != nil {
 		log.Printf("Postgres unhealthy: %v", err)

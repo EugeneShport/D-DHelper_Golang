@@ -17,6 +17,18 @@ func NewSceneTemplateHandler(s *service.SceneService) *SceneTemplateHandler {
 }
 
 // Create template
+
+// CreateSceneTemplate godoc
+// @Summary Создать шаблон сцены
+// @Tags scene-templates
+// @Accept json
+// @Produce json
+// @Security SessionAuth
+// @Param template body dto.CreateSceneTemplateDTO true "Данные шаблона"
+// @Success 200 {object} map[string]interface{}
+// @Failure 400 {object} map[string]string
+// @Failure 500 {object} map[string]string
+// @Router /templates/ [post]
 func (h *SceneTemplateHandler) CreateSceneTemplate(c *gin.Context) {
 	userID, ok := GetUserID(c)
 	if !ok {
@@ -38,7 +50,18 @@ func (h *SceneTemplateHandler) CreateSceneTemplate(c *gin.Context) {
 	RespondOK(c, tpl)
 }
 
-// Update template
+// UpdateSceneTemplate godoc
+// @Summary Обновить шаблон сцены
+// @Tags scene-templates
+// @Accept json
+// @Produce json
+// @Security SessionAuth
+// @Param templateID path string true "ID шаблона"
+// @Param template body dto.SceneTemplateUpdateDTO true "Обновляемые поля"
+// @Success 200 {object} map[string]interface{}
+// @Failure 400 {object} map[string]string
+// @Failure 500 {object} map[string]string
+// @Router /templates/{templateID} [patch]
 func (h *SceneTemplateHandler) UpdateSceneTemplate(c *gin.Context) {
 	userID, ok := GetUserID(c)
 	if !ok {
@@ -66,6 +89,16 @@ func (h *SceneTemplateHandler) UpdateSceneTemplate(c *gin.Context) {
 	RespondOK(c, tpl)
 }
 
+// GetSceneTemplateByID godoc
+// @Summary Получить шаблон сцены
+// @Tags scene-templates
+// @Produce json
+// @Security SessionAuth
+// @Param templateID path string true "ID шаблона"
+// @Success 200 {object} map[string]interface{}
+// @Failure 400 {object} map[string]string
+// @Failure 404 {object} map[string]string
+// @Router /templates/{templateID} [get]
 func (h *SceneTemplateHandler) GetSceneTemplateByID(c *gin.Context) {
 	userID, ok := GetUserID(c)
 	if !ok {
@@ -87,6 +120,14 @@ func (h *SceneTemplateHandler) GetSceneTemplateByID(c *gin.Context) {
 	RespondOK(c, tpl)
 }
 
+// ListMyTemplates godoc
+// @Summary Получить мои шаблоны сцен
+// @Tags scene-templates
+// @Produce json
+// @Security SessionAuth
+// @Success 200 {array} map[string]interface{}
+// @Failure 500 {object} map[string]string
+// @Router /templates/ [get]
 func (h *SceneTemplateHandler) ListMyTemplates(c *gin.Context) {
 	userID, ok := GetUserID(c)
 	if !ok {
@@ -102,6 +143,14 @@ func (h *SceneTemplateHandler) ListMyTemplates(c *gin.Context) {
 	RespondOK(c, list)
 }
 
+// ListAvailableTemplates godoc
+// @Summary Получить доступные шаблоны сцен
+// @Tags scene-templates
+// @Produce json
+// @Security SessionAuth
+// @Success 200 {array} map[string]interface{}
+// @Failure 500 {object} map[string]string
+// @Router /templates/available [get]
 func (h *SceneTemplateHandler) ListAvailableTemplates(c *gin.Context) {
 	userID, ok := GetUserID(c)
 	if !ok {
@@ -117,6 +166,16 @@ func (h *SceneTemplateHandler) ListAvailableTemplates(c *gin.Context) {
 	RespondOK(c, list)
 }
 
+// DeleteTemplate godoc
+// @Summary Удалить шаблон сцены
+// @Tags scene-templates
+// @Produce json
+// @Security SessionAuth
+// @Param templateID path string true "ID шаблона"
+// @Success 200 {object} map[string]bool
+// @Failure 400 {object} map[string]string
+// @Failure 500 {object} map[string]string
+// @Router /templates/{templateID} [delete]
 func (h *SceneTemplateHandler) DeleteTemplate(c *gin.Context) {
 	userID, ok := GetUserID(c)
 	if !ok {

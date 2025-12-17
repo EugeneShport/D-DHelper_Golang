@@ -16,6 +16,18 @@ func NewBattleHandler(s *service.BattleService, i *service.InstanceService) *Bat
 	return &BattleHandler{service: s, instServ: i}
 }
 
+// SaveResult godoc
+// @Summary Сохранить результат боя
+// @Description Завершает бой и сохраняет результат для текущего пользователя
+// @Tags battle
+// @Security SessionAuth
+// @Produce json
+// @Param instanceID path string true "ID инстанса сцены"
+// @Success 200 {object} map[string]interface{} "Результат боя сохранён"
+// @Failure 400 {object} map[string]string "Некорректный instanceID"
+// @Failure 401 {object} map[string]string "Пользователь не авторизован"
+// @Failure 500 {object} map[string]string "Внутренняя ошибка сервера"
+// @Router /battle/{instanceID}/save-result [post]
 func (h *BattleHandler) SaveResult(c *gin.Context) {
 	userID, ok := GetUserID(c)
 	if !ok {
