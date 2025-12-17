@@ -165,8 +165,7 @@ func (s *InstanceService) SetInitiative(ctx context.Context, instanceID uuid.UUI
 	}
 
 	if s.cache != nil {
-		fmt.Printf("cache 1")
-		return s.cache.CacheSceneInstance(ctx, instance)
+		return s.cache.SaveRuntimeInstance(ctx, instance)
 	}
 
 	return nil
@@ -186,13 +185,16 @@ func (s *InstanceService) GetSceneInstance(ctx context.Context, instanceID uuid.
 
 // UpdateActor Обновление состояния конкретного актора (HP, статус, заметки)
 func (s *InstanceService) UpdateActor(ctx context.Context, instanceID uuid.UUID, input dto.UpdateActorDTO) error {
-	instance, err := s.instanceRepo.GetInstanceByActorID(ctx, input.ID)
+	instance, err := s.loadInstanceFromRedisOnly(ctx, instanceID)
 	if err != nil {
 		return err
 	}
 
+	found := false
+
 	for i := range instance.Players {
 		if instance.Players[i].ID == input.ID {
+			found = true
 			if input.HP != nil {
 				instance.Players[i].HP = *input.HP
 			}
@@ -207,6 +209,7 @@ func (s *InstanceService) UpdateActor(ctx context.Context, instanceID uuid.UUID,
 
 	for i := range instance.Monsters {
 		if instance.Monsters[i].ID == input.ID {
+			found = true
 			if input.HP != nil {
 				instance.Monsters[i].CurrentHP = *input.HP
 			}
@@ -219,12 +222,19 @@ func (s *InstanceService) UpdateActor(ctx context.Context, instanceID uuid.UUID,
 		}
 	}
 
+	if !found {
+		return fmt.Errorf("actor %s not found in instance %s", input.ID, instanceID)
+	}
+
 	instance.UpdatedAt = time.Now()
+
+	/* убрал постоянное сохранение в постгрес, только редис
 	if err := s.instanceRepo.UpdateSceneInstance(ctx, instance); err != nil {
 		return err
 	}
+	*/
 
-	return s.cache.CacheSceneInstance(ctx, instance)
+	return s.cache.SaveRuntimeInstance(ctx, instance)
 }
 
 func (s *InstanceService) UpdateInitiative(ctx context.Context, instanceID uuid.UUID, input dto.InitiativeDTO) error {
@@ -256,41 +266,51 @@ func (s *InstanceService) UpdateInitiative(ctx context.Context, instanceID uuid.
 		return fmt.Errorf("update instance: %w", err)
 	}
 
-	if err := s.cache.CacheSceneInstance(ctx, instance); err != nil {
+	if err := s.cache.SaveRuntimeInstance(ctx, instance); err != nil {
 		return fmt.Errorf("cache instance: %w", err)
 	}
 
 	return nil
 }
 
-func (s *InstanceService) NextTurn(ctx context.Context, instanceID uuid.UUID, userID uuid.UUID) error {
-	inst, err := s.loadInstance(ctx, instanceID)
+func (s *InstanceService) NextTurn(ctx context.Context, instanceID uuid.UUID, userID uuid.UUID) (*models.SceneInstance, error) {
+	inst, err := s.cache.GetCachedSceneInstance(ctx, instanceID)
 	if err != nil {
-		return err
+		return nil, err
 	}
 
-	if inst.CreatedBy != userID {
-		return fmt.Errorf("forbidden")
+	if inst == nil {
+		return nil, fmt.Errorf("instance not found in cache")
 	}
+
+	/*
+		if inst.CreatedBy != userID {
+			return fmt.Errorf("forbidden")
+		}
+	*/
 
 	if len(inst.TurnOrder) == 0 {
-		return fmt.Errorf("turn order is empty")
+		return nil, fmt.Errorf("turn order is empty")
 	}
 
-	inst.CurrentTurn++
+	isEndOfRound := inst.CurrentTurn == len(inst.TurnOrder)-1
 
-	if inst.CurrentTurn >= len(inst.TurnOrder) {
+	if isEndOfRound {
 		inst.CurrentTurn = 0
 		inst.RoundNumber++
+		if err := s.instanceRepo.UpdateSceneInstance(ctx, inst); err != nil {
+			return nil, err
+		}
+	} else {
+		inst.CurrentTurn++
 	}
 
 	inst.UpdatedAt = time.Now()
 
-	if err := s.saveInstance(ctx, inst); err != nil {
-		return err
+	if err := s.cache.SaveRuntimeInstance(ctx, inst); err != nil {
+		return nil, err
 	}
-
-	return nil
+	return inst, nil
 }
 
 // PauseScene помечает инстанс сцены как paused и сохраняет изменения в кэш и БД.
@@ -303,7 +323,7 @@ func (s *InstanceService) PauseScene(ctx context.Context, instanceID uuid.UUID) 
 	inst.Status = models.InstancePaused
 	inst.UpdatedAt = time.Now()
 
-	if err := s.cache.CacheSceneInstance(ctx, inst); err != nil {
+	if err := s.cache.SaveRuntimeInstance(ctx, inst); err != nil {
 		return fmt.Errorf("cache instance: %w", err)
 	}
 
@@ -433,7 +453,7 @@ func (s *InstanceService) loadInstance(ctx context.Context, id uuid.UUID) (*mode
 // Сохраняем в Redis и PostgreSQL
 func (s *InstanceService) saveInstance(ctx context.Context, inst *models.SceneInstance) error {
 	if s.cache != nil {
-		if err := s.cache.CacheSceneInstance(ctx, inst); err != nil {
+		if err := s.cache.SaveRuntimeInstance(ctx, inst); err != nil {
 			return fmt.Errorf("cache save error: %w", err)
 		}
 	}
@@ -441,5 +461,26 @@ func (s *InstanceService) saveInstance(ctx context.Context, inst *models.SceneIn
 	if err := s.instanceRepo.UpdateSceneInstance(ctx, inst); err != nil {
 		return fmt.Errorf("db save error: %w", err)
 	}
+	return nil
+}
+
+// Загружаем инстанс из Redis
+func (s *InstanceService) loadInstanceFromRedisOnly(ctx context.Context, id uuid.UUID) (*models.SceneInstance, error) {
+	inst, err := s.cache.GetCachedSceneInstance(ctx, id)
+	if err != nil {
+		return nil, fmt.Errorf("cache error: %w", err)
+	}
+
+	return inst, nil
+}
+
+// Сохраняем инстанс в Redis
+func (s *InstanceService) saveInstanceToRedisOnly(ctx context.Context, inst *models.SceneInstance) error {
+	if s.cache != nil {
+		if err := s.cache.SaveRuntimeInstance(ctx, inst); err != nil {
+			return fmt.Errorf("cache save error: %w", err)
+		}
+	}
+
 	return nil
 }

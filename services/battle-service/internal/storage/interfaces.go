@@ -32,7 +32,7 @@ type CombatRepoInterface interface {
 }
 
 type Cache interface {
-	CacheSceneInstance(ctx context.Context, inst *models.SceneInstance) error
+	SaveRuntimeInstance(ctx context.Context, inst *models.SceneInstance) error
 	GetCachedSceneInstance(ctx context.Context, instanceID uuid.UUID) (*models.SceneInstance, error)
 	DeleteCachedSceneInstance(ctx context.Context, instanceID uuid.UUID) error
 	CacheSceneTemplate(ctx context.Context, tmpl *models.SceneTemplate) error
