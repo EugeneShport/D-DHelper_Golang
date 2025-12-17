@@ -108,7 +108,7 @@ func (h *SceneInstanceHandler) PauseScene(c *gin.Context) {
 		return
 	}
 
-	if err := h.service.PauseScene(c.Request.Context(), instID); err != nil {
+	if err := h.service.PauseInstance(c.Request.Context(), instID); err != nil {
 		RespondError(c, http.StatusInternalServerError, err)
 		return
 	}
@@ -122,13 +122,14 @@ func (h *SceneInstanceHandler) FinishScene(c *gin.Context) {
 		RespondError(c, http.StatusBadRequest, err)
 		return
 	}
+	userID := c.MustGet("user_id").(uuid.UUID)
 
-	if err := h.service.FinishScene(c.Request.Context(), instID); err != nil {
+	if err := h.service.FinishInstance(c.Request.Context(), instID, userID); err != nil {
 		RespondError(c, http.StatusInternalServerError, err)
 		return
 	}
 
-	RespondOK(c, gin.H{"finish": true})
+	c.Status(http.StatusNoContent)
 }
 
 func (h *SceneInstanceHandler) Activate(c *gin.Context) {

@@ -1,4 +1,3 @@
-// services/api-gateway/internal/handler/routes.go
 package handler
 
 import (
@@ -79,7 +78,8 @@ func SetupRoutes(r *gin.Engine, h *Handlers, cfg *config.Config, authService *se
 		// ---- Battle ----
 		battle := api.Group("/battle")
 		{
-			battle.POST("/:instanceID/save-result", ProxyTo(cfg.BattleServiceURL)) // POST /v1/battle/:instanceID/save-result
+			battle.POST("/:instanceID/save-result", ProxyTo(cfg.BattleServiceURL))  // POST /v1/battle/:instanceID/save-result
+			battle.POST("/combat-results/:resultId", ProxyTo(cfg.BattleServiceURL)) // POST /v1/battle/combat-results/:resultId
 		}
 	}
 
