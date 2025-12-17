@@ -225,6 +225,7 @@
                 method: 'POST'
             });
             if (!res.ok) throw new Error();
+
             instance = await res.json();
             buildOrderedActors();
             renderParticipants();

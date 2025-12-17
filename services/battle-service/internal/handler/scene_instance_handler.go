@@ -92,12 +92,13 @@ func (h *SceneInstanceHandler) NextTurn(c *gin.Context) {
 
 	userID := c.MustGet("user_id").(uuid.UUID)
 
-	if err := h.service.NextTurn(c.Request.Context(), instID, userID); err != nil {
+	inst, err := h.service.NextTurn(c.Request.Context(), instID, userID)
+	if err != nil {
 		RespondError(c, http.StatusInternalServerError, err)
 		return
 	}
 
-	RespondOK(c, gin.H{"turn_advanced": true})
+	RespondOK(c, inst)
 }
 
 func (h *SceneInstanceHandler) PauseScene(c *gin.Context) {
