@@ -3,9 +3,9 @@ stages:
 
 test-battle:
   stage: test
-  image: golang:1.21-alpine
+  image: golang:1.25-alpine
   before_script:
-    - apk add bc
+    - apk add --no-cache bc
   script:
     - cd services/battle-service
     - go test ./internal/... -coverprofile=coverage.out
@@ -16,12 +16,14 @@ test-battle:
   artifacts:
     paths:
       - services/battle-service/coverage.out
+    expire_in: 1 week
+  coverage: '/Coverage battle-service: (\d+\.\d+)%/'
 
 test-sheet:
   stage: test
-  image: golang:1.21-alpine
+  image: golang:1.25-alpine
   before_script:
-    - apk add bc
+    - apk add --no-cache bc
   script:
     - cd services/sheet-service
     - go test ./internal/... -coverprofile=coverage.out
@@ -32,13 +34,16 @@ test-sheet:
   artifacts:
     paths:
       - services/sheet-service/coverage.out
+    expire_in: 1 week
+  coverage: '/Coverage sheet-service: (\d+\.\d+)%/'
 
 test-gateway:
   stage: test
-  image: golang:1.21-alpine
+  image: golang:1.25-alpine
   script:
     - cd services/api-gateway
     - go test ./internal/... -coverprofile=coverage.out
   artifacts:
     paths:
       - services/api-gateway/coverage.out
+    expire_in: 1 week
