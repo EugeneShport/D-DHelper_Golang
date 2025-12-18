@@ -121,7 +121,12 @@ curl http://localhost/api/v1/monsters
 - Проксирование через gateway () безопасность и единая точка входа)
 
 ## API Документация
-Сваггер будет доступен по адресу: http://localhost/api/swagger/index.html (в планах)
+Документация Swagger
+
+API Gateway  http://localhost/api/v1/swagger/gateway/index.html
+Battle Service http://localhost/api/v1/swagger/battle-service/index.html
+Sheet Service http://localhost/api/v1/swagger/sheet-service/index.html
+
 
 ## Мониторинг
 - Prometheus: http://localhost/api/metrics

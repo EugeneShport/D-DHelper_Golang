@@ -1,9 +1,10 @@
 package handler
 
 import (
+	"sheet-service/internal/middleware"
+
 	swaggerFiles "github.com/swaggo/files"
 	ginSwagger "github.com/swaggo/gin-swagger"
-	"sheet-service/internal/middleware"
 
 	"github.com/gin-gonic/gin"
 	"github.com/prometheus/client_golang/prometheus"
@@ -34,6 +35,8 @@ func SetupRoutes(r *gin.Engine, h *Handler) {
 	// === API v1 ===
 	v1 := r.Group("/v1")
 	{
+		v1.GET("/swagger/sheet-service/*any", ginSwagger.WrapHandler(swaggerFiles.Handler))
+
 		monsters := v1.Group("/monsters")
 		{
 			monsters.GET("", h.GetAllMonsters)       // GET    /v1/monsters

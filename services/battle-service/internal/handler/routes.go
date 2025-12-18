@@ -2,13 +2,10 @@ package handler
 
 import (
 	"github.com/gin-gonic/gin"
-	swaggerFiles "github.com/swaggo/files"
-	ginSwagger "github.com/swaggo/gin-swagger"
 )
 
 // SetupRoutes регистрирует все маршруты для BattleService и SceneService
 func SetupRoutes(r *gin.RouterGroup, h *Handlers) {
-	r.GET("/swagger/battle-service/*any", ginSwagger.WrapHandler(swaggerFiles.Handler))
 	// ---------- Monsters  ----------
 	monsters := r.Group("/monsters")
 	{
