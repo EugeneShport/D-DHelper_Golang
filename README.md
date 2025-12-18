@@ -72,9 +72,10 @@ curl http://localhost/api/metrics
 
 После запуска проект доступен по адресам:
 
-- **Регистрация**: http://localhost/pages/register.html <br>
-- **Login**: http://localhost/pages/login.html <br>
-- **Home**: http://localhost/pages/home.html (обязательная аутентификация)<br> 
+- **Фронтенд**: http://localhost
+- **Редактор монстров**: http://localhost/pages/sheet-edit.html
+
+
 
 # Микросервисы
 
@@ -136,6 +137,16 @@ Sheet Service http://localhost/api/v1/swagger/sheet-service/index.html <br>
 Тест sheet
 ```bash
 go test ./services/sheet-service/... -v
+```
+
+Тест battle
+```bash
+go test ./services/battle-service/... -v
+```
+
+Тест api
+```bash
+go test ./services/api-gateway/... -v
 ```
 
 Пока только один сервис, но остальное планируется

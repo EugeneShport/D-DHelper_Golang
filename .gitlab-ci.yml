@@ -1,0 +1,55 @@
+stages:
+  - test
+
+variables:
+  MIN_COVERAGE: "30"
+
+.test_template: &test_template
+  stage: test
+  image: golang:1.21-alpine
+  before_script:
+    - apk add --no-cache bc
+  script:
+    - cd services/$SERVICE
+    - go test ./internal/... -coverprofile=coverage.out -covermode=atomic
+    - COVERAGE=$(go tool cover -func=coverage.out | grep total | awk '{print $3}' | sed 's/%//')
+    - echo "Coverage $SERVICE: ${COVERAGE}%"
+    - |
+      if [[ "$SERVICE" != "api-gateway" ]]; then
+        if (( $(echo "$COVERAGE < $MIN_COVERAGE" | bc -l) )); then
+          exit 1
+        fi
+      fi
+  artifacts:
+    reports:
+      cobertura: services/$SERVICE/coverage.out
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "push"'
+      changes:
+        - services/$SERVICE/**
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+
+test-battle:
+  variables:
+    SERVICE: "battle-service"
+  <<: *test_template
+
+test-sheet:
+  variables:
+    SERVICE: "sheet-service"
+  <<: *test_template
+
+test-gateway:
+  stage: test
+  image: golang:1.21-alpine
+  script:
+    - cd services/api-gateway
+    - go test ./internal/... -coverprofile=coverage.out
+  artifacts:
+    reports:
+      cobertura: services/api-gateway/coverage.out
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "push"'
+      changes:
+        - services/api-gateway/**
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
