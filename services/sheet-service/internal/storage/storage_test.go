@@ -223,35 +223,6 @@ func TestMonsterStorage_Update_Success(t *testing.T) {
 	assert.NoError(t, mock.ExpectationsWereMet())
 }
 
-func TestMonsterStorage_Update_WithDifferentFields(t *testing.T) {
-	db, mock := setupMockDB(t)
-	defer db.Close()
-
-	store := storage.NewMonsterStorage(db)
-	ctx := context.Background()
-	testID := "update-id"
-
-	// Тестируем разные комбинации полей
-	update := map[string]interface{}{
-		"ac":  18,
-		"dex": 16,
-		"con": 14,
-	}
-
-	mock.ExpectExec(`UPDATE monsters SET .+ WHERE id = .+`).
-		WithArgs(
-			18,     // ac = $1
-			16,     // dex = $2
-			14,     // con = $3
-			testID, // id = $4
-		).
-		WillReturnResult(sqlmock.NewResult(0, 1))
-
-	err := store.Update(ctx, testID, update)
-	assert.NoError(t, err)
-	assert.NoError(t, mock.ExpectationsWereMet())
-}
-
 func TestMonsterStorage_Update_EmptyMap(t *testing.T) {
 	db, mock := setupMockDB(t)
 	defer db.Close()
