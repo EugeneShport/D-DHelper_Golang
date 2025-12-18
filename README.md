@@ -72,10 +72,9 @@ curl http://localhost/api/metrics
 
 После запуска проект доступен по адресам:
 
-- **Фронтенд**: http://localhost
-- **Редактор монстров**: http://localhost/pages/sheet-edit.html
-
-
+- **Регистрация**: http://localhost/pages/register.html <br>
+- **Login**: http://localhost/pages/login.html <br>
+- **Home**: http://localhost/pages/home.html (обязательная аутентификация)<br> 
 
 # Микросервисы
 
