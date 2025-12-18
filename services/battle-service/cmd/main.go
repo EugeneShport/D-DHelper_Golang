@@ -20,6 +20,8 @@ import (
 	"time"
 
 	"github.com/redis/go-redis/v9"
+	swaggerFiles "github.com/swaggo/files"
+	ginSwagger "github.com/swaggo/gin-swagger"
 
 	"battle-service/internal/config"
 	"battle-service/internal/handler"
@@ -128,11 +130,11 @@ func main() {
 	// Health
 	r.GET("/health", handlers.Health.Health)
 
-	// Swagger
-
 	// API
 	api := r.Group("/v1")
 	{
+		api.GET("/swagger/battle-service/*any", ginSwagger.WrapHandler(swaggerFiles.Handler))
+
 		// Авторизация на всё API
 		auth := api.Group("")
 		auth.Use(middleware.GinAuth())

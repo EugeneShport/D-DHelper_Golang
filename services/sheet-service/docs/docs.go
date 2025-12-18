@@ -382,8 +382,6 @@ var SwaggerInfo = &swag.Spec{
 	Description:      "Сервис для работы с монстрами (Sheet Service)",
 	InfoInstanceName: "swagger",
 	SwaggerTemplate:  docTemplate,
-	LeftDelim:        "{{",
-	RightDelim:       "}}",
 }
 
 func init() {
