@@ -123,9 +123,9 @@ curl http://localhost/api/v1/monsters
 ## API Документация
 Документация Swagger
 
-API Gateway  http://localhost/api/v1/swagger/gateway/index.html
-Battle Service http://localhost/api/v1/swagger/battle-service/index.html
-Sheet Service http://localhost/api/v1/swagger/sheet-service/index.html
+API Gateway  http://localhost/api/v1/swagger/gateway/index.html <br>
+Battle Service http://localhost/api/v1/swagger/battle-service/index.html <br> 
+Sheet Service http://localhost/api/v1/swagger/sheet-service/index.html <br>
 
 
 ## Мониторинг
