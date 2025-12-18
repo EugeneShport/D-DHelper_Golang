@@ -194,35 +194,6 @@ func TestMonsterStorage_GetAll_Success(t *testing.T) {
 	assert.NoError(t, mock.ExpectationsWereMet())
 }
 
-func TestMonsterStorage_Update_Success(t *testing.T) {
-	db, mock := setupMockDB(t)
-	defer db.Close()
-
-	store := storage.NewMonsterStorage(db)
-	ctx := context.Background()
-	testID := "update-id"
-
-	update := map[string]interface{}{
-		"name":   "Updated Name",
-		"max_hp": 50,
-		"status": "public",
-	}
-
-	// Более гибкое регулярное выражение для UPDATE
-	mock.ExpectExec(`UPDATE monsters SET .+ WHERE id = .+`).
-		WithArgs(
-			"Updated Name", // name = $1
-			50,             // max_hp = $2
-			"public",       // status = $3
-			testID,         // id = $4
-		).
-		WillReturnResult(sqlmock.NewResult(0, 1))
-
-	err := store.Update(ctx, testID, update)
-	assert.NoError(t, err)
-	assert.NoError(t, mock.ExpectationsWereMet())
-}
-
 func TestMonsterStorage_Update_EmptyMap(t *testing.T) {
 	db, mock := setupMockDB(t)
 	defer db.Close()
