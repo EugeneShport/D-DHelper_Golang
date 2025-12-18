@@ -14,12 +14,7 @@ variables:
     - go test ./internal/... -coverprofile=coverage.out -covermode=atomic
     - COVERAGE=$(go tool cover -func=coverage.out | grep total | awk '{print $3}' | sed 's/%//')
     - echo "Coverage $SERVICE: ${COVERAGE}%"
-    - |
-      if [[ "$SERVICE" != "api-gateway" ]]; then
-        if (( $(echo "$COVERAGE < $MIN_COVERAGE" | bc -l) )); then
-          exit 1
-        fi
-      fi
+    - 'if [[ "$SERVICE" != "api-gateway" ]]; then if (( $(echo "$COVERAGE < $MIN_COVERAGE" | bc -l) )); then exit 1; fi; fi'
   artifacts:
     reports:
       cobertura: services/$SERVICE/coverage.out
